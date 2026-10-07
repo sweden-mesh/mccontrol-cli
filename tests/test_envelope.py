@@ -57,3 +57,69 @@ def test_result_topics():
     assert envelope.node_from_result_topic("meshcore/JKG/AB12CD34/cmd") is None
     with pytest.raises(envelope.NodeIdError):
         envelope.command_topic("JKG", "AB")
+
+
+# ---- the tamper argument, pinned (help/assurance.txt) ---------------------------------
+
+PUB = envelope.public_key_hex(SEED)
+TOPIC = "meshcore/JKG/A1B2C3D4/cmd"
+T0 = 1700000000
+
+
+def _envelope(command="set autoreply.delay 60", counter=T0, now=T0, ttl=300):
+    return envelope.build(SEED, TOPIC, counter, command, ttl_secs=ttl, now=now)
+
+
+def test_a_fresh_envelope_is_accepted():
+    assert envelope.check(PUB, TOPIC, _envelope(), last_counter=T0 - 1, now=T0 + 10) == 0
+
+
+def test_every_signed_field_is_covered_so_altering_one_byte_fails():
+    payload = _envelope()
+    part, sig = payload.rsplit("|", 1)
+    v, counter, expiry, command = part.split("|")
+    altered = [
+        f"{v}|{int(counter) + 1}|{expiry}|{command}|{sig}",          # a later counter
+        f"{v}|{counter}|{int(expiry) + 3000}|{command}|{sig}",       # a longer life
+        f"{v}|{counter}|{expiry}|set autoreply.delay 61|{sig}",      # the command
+        f"{v}|{counter}|{expiry}|{command}|{sig[:-1]}{'0' if sig[-1] != '0' else '1'}",  # the signature
+    ]
+    for p in altered:
+        assert envelope.check(PUB, TOPIC, p, last_counter=0, now=T0 + 10) == 16, p
+
+
+def test_the_topic_is_signed_so_a_command_cannot_move_between_nodes_or_become_a_broadcast():
+    payload = _envelope()
+    assert envelope.check(PUB, "meshcore/JKG/9E8F7A6B/cmd", payload, 0, T0 + 10) == 16
+    assert envelope.check(PUB, "meshcore/JKG/all/cmd", payload, 0, T0 + 10) == 16
+    assert envelope.check(PUB, "meshcore/GOT/A1B2C3D4/cmd", payload, 0, T0 + 10) == 16
+
+
+def test_a_replay_at_the_same_node_is_refused_by_the_counter_even_within_its_life():
+    payload = _envelope(counter=T0)
+    assert envelope.check(PUB, TOPIC, payload, last_counter=T0 - 1, now=T0 + 10) == 0
+    # the node stored T0 before running it; the same bytes again, or any lower counter:
+    assert envelope.check(PUB, TOPIC, payload, last_counter=T0, now=T0 + 10) == 9
+    assert envelope.check(PUB, TOPIC, _envelope(counter=T0 - 5), last_counter=T0, now=T0 + 10) == 9
+
+
+def test_a_delayed_replay_dies_with_the_expiry_and_a_long_life_cannot_be_asked_for():
+    assert envelope.check(PUB, TOPIC, _envelope(ttl=300), 0, now=T0 + 301) == 10
+    assert envelope.check(PUB, TOPIC, _envelope(ttl=3600), 0, now=T0 - 1) == 11
+    with pytest.raises(envelope.EnvelopeError, match="ttl"):
+        _envelope(ttl=3601)
+
+
+def test_a_node_without_a_clock_refuses_rather_than_guesses():
+    assert envelope.check(PUB, TOPIC, _envelope(), 0, now=0) == 12
+
+
+def test_another_key_cannot_sign_for_this_node():
+    other = envelope.build("22" * 32, TOPIC, T0, "get autoreply", now=T0)
+    assert envelope.check(PUB, TOPIC, other, 0, T0 + 10) == 16
+
+
+def test_a_result_is_not_signed_so_it_proves_nothing_on_its_own():
+    # The gap the argument names: anyone on the broker can publish this line.
+    forged = envelope.parse_result("r1|1700000000|0|set autoreply.delay 60|ok", "A1B2C3D4")
+    assert forged is not None and forged.ok
