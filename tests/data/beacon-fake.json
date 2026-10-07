@@ -1,0 +1,181 @@
+{
+ "/nodes": {
+  "items": [
+   {
+    "id": "3cee7619-185d-4aa4-bfdc-ce249c8a0cba",
+    "publicKey": "1d5e6f7a85e98a499e896258f5472e8b47879baad675cf55a79b23b369884f4d",
+    "nodeType": 2,
+    "nodeTypeName": "repeater",
+    "name": "SE-JKP-RIDGE7TYU",
+    "isObserver": true,
+    "observerId": "e8d7412b-be4a-449b-a04c-6dbaa343cf75",
+    "lat": 57.412305,
+    "lng": 14.671182,
+    "radio": "869.618,62.5,8",
+    "iatas": [
+     {
+      "iata": "JKG",
+      "lastHeard": 1790799412208
+     }
+    ],
+    "knownNeighborCount": 7,
+    "stale": false,
+    "possiblyForeign": false
+   },
+   {
+    "id": "97d7da08-954a-4af0-8c25-eb1e8aba9787",
+    "publicKey": "a1b2c3d4a64aa29167df4392538dd101a0c9c64268047b7700f55b9cc135c74a",
+    "nodeType": 2,
+    "nodeTypeName": "repeater",
+    "name": "SE-JKG-Meadow-A1B2",
+    "isObserver": true,
+    "observerId": "2dbb8990-2a6a-4fb8-adef-8a581498a803",
+    "lat": 57.4938,
+    "lng": 14.7315,
+    "radio": "869.618,62.5,8",
+    "iatas": [
+     {
+      "iata": "JKG",
+      "lastHeard": 1790798877031
+     }
+    ],
+    "knownNeighborCount": 12,
+    "stale": false,
+    "possiblyForeign": false
+   },
+   {
+    "id": "395c4425-da58-4d6f-9473-604a7b0db2eb",
+    "publicKey": "c4d5e6f769cf09ecaae07dcf681f1cff0811a483382d4fd7f23c38793345e6d5",
+    "nodeType": 2,
+    "nodeTypeName": "repeater",
+    "name": "SE-JKG-Hillside-C4D5",
+    "isObserver": false,
+    "lat": 57.401877,
+    "lng": 14.80263,
+    "iatas": [
+     {
+      "iata": "JKG",
+      "lastHeard": 1790798102750
+     }
+    ],
+    "knownNeighborCount": 5,
+    "stale": false,
+    "possiblyForeign": false
+   }
+  ],
+  "nextCursor": null,
+  "hasMore": false
+ },
+ "/observers/2dbb8990-2a6a-4fb8-adef-8a581498a803": {
+  "id": "2dbb8990-2a6a-4fb8-adef-8a581498a803",
+  "displayName": "SE-JKG-Meadow-A1B2",
+  "observerType": "meshcore/esp32s3-v1.17.0-ar-10-observer-8530d4bb",
+  "iata": "JKG",
+  "status": "online",
+  "scopes": [
+   "#se"
+  ],
+  "publicKey": "a1b2c3d4a64aa29167df4392538dd101a0c9c64268047b7700f55b9cc135c74a",
+  "softwareVersion": "meshcore/esp32s3-v1.17.0-ar-10-observer-8530d4bb",
+  "hardwareModel": "Heltec V3",
+  "firmwareVersion": "esp32s3-v1.17.0-ar-10-observer-8530d4bb",
+  "firmwareBuild": "",
+  "radioFreqMhz": 869.618,
+  "radioSf": 8,
+  "radioBwKhz": 62.5,
+  "radioCr": 5,
+  "batteryLevel": 4.261,
+  "uptimeSeconds": 1495003,
+  "statusMetadata": {
+   "model": "Heltec V3",
+   "radio": "869.617981,62.5,8,5",
+   "stats": {
+    "errors": 10,
+    "queue_len": 0,
+    "battery_mv": 4261,
+    "noise_floor": -114,
+    "recv_errors": 12874,
+    "rx_air_secs": 24811,
+    "tx_air_secs": 5390,
+    "uptime_secs": 1495003,
+    "packets_sent": 9132,
+    "internal_heap": 117524,
+    "packets_received": 43908
+   },
+   "origin": "SE-JKG-Meadow-A1B2",
+   "repeat": "on",
+   "status": "online",
+   "origin_id": "A1B2C3D4A64AA29167DF4392538DD101A0C9C64268047B7700F55B9CC135C74A",
+   "timestamp": "2026-09-30T20:47:13.204417+00:00",
+   "client_version": "meshcore/esp32s3-v1.17.0-ar-10-observer-8530d4bb",
+   "firmware_version": "esp32s3-v1.17.0-ar-10-observer-8530d4bb"
+  },
+  "lastStatusAt": 1790801234567,
+  "firstSeen": 1790412055340,
+  "lastSeen": 1790801234567,
+  "observationCount": 3118,
+  "brokers": [
+   {
+    "name": "mqtt1",
+    "lastSeenAt": 1790801234567,
+    "lastPacketAt": 1790801230915
+   }
+  ]
+ },
+ "/observers/2dbb8990-2a6a-4fb8-adef-8a581498a803/telemetry": {
+  "range": "24h",
+  "interval": "6h",
+  "points": [
+   {
+    "t": 1790704800000,
+    "batteryMv": 3967,
+    "airtimeTxSecs": 66,
+    "airtimeRxSecs": 244,
+    "noiseFloorDb": -113.974117,
+    "uptimeSeconds": 1417049,
+    "queueLength": 0,
+    "receiveErrors": 77
+   },
+   {
+    "t": 1790726400000,
+    "batteryMv": 4090,
+    "airtimeTxSecs": 37,
+    "airtimeRxSecs": 464,
+    "noiseFloorDb": -114.91394,
+    "uptimeSeconds": 1439119,
+    "queueLength": 0,
+    "receiveErrors": 149
+   },
+   {
+    "t": 1790748000000,
+    "batteryMv": 4256,
+    "airtimeTxSecs": 36,
+    "airtimeRxSecs": 534,
+    "noiseFloorDb": -114.090861,
+    "uptimeSeconds": 1460446,
+    "queueLength": 0,
+    "receiveErrors": 86
+   },
+   {
+    "t": 1790769600000,
+    "batteryMv": 3948,
+    "airtimeTxSecs": 79,
+    "airtimeRxSecs": 150,
+    "noiseFloorDb": -116.134261,
+    "uptimeSeconds": 1481926,
+    "queueLength": 0,
+    "receiveErrors": 154
+   },
+   {
+    "t": 1790791200000,
+    "batteryMv": 4003,
+    "airtimeTxSecs": 105,
+    "airtimeRxSecs": 686,
+    "noiseFloorDb": -116.738545,
+    "uptimeSeconds": 1503990,
+    "queueLength": 0,
+    "receiveErrors": 243
+   }
+  ]
+ }
+}
