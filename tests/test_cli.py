@@ -76,3 +76,16 @@ def test_stats_from_the_command_line(tmp_path, monkeypatch, capsys):
     assert "never published" in capsys.readouterr().err
     assert cli.main(["config", "--beacon-url", "https://beacon.example/api/v1"]) == 0
     assert "beacon.example" in capsys.readouterr().out
+
+
+def test_fleet_refreshes_battery_and_seen_from_beacon(tmp_path, monkeypatch, capsys):
+    import pathlib
+    monkeypatch.setenv("MCCONTROL_HOME", str(tmp_path))
+    monkeypatch.setenv("MCCONTROL_FAKE_BEACON", str(pathlib.Path(__file__).parent / "data" / "beacon-fake.json"))
+    assert cli.main(["add", "Meadow", "A1B2C3D4", "jkg", ""]) == 0
+    assert cli.main(["add", "Hillside", "C4D5E6F7", "jkg", ""]) == 0
+    capsys.readouterr()
+    assert cli.main(["fleet"]) == 1                        # one device has nothing on Beacon
+    out = capsys.readouterr().out
+    assert "Batt  Seen" in out and "4.26" in out and "refreshed 1 of 2; 1 without statistics" in out
+    assert cli.main(["fleet", "meadow"]) == 0
