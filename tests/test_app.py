@@ -280,3 +280,12 @@ def test_r_refreshes_batt_and_seen_from_beacon_for_the_tagged_devices(tmp_path):
     assert "4.26" in text
     devs = {d["node"]: d for d in json.loads((home / "devices.json").read_text())}
     assert devs["A1B2C3D4"]["fleet"]["battery_mv"] == 4261 and "fleet" not in devs["C4D5E6F7"]
+
+
+def test_n_reads_names_and_versions_and_the_directory_shows_the_version(tmp_path):
+    fake = json.dumps({"9E8F7A6B|get name": [0, "> SE-JKG-Valley-9e8f"], "9E8F7A6B|ver": [0, "> esp32s3-v1.17.1-ar-10-observer-42f48ce9"]})
+    text, home = walk(tmp_path, [(DOWN, 0.3), (DOWN, 0.3), (b"n", 1.5)], env={"MCCONTROL_FAKE_RESULTS": fake}, cols=110)
+    assert "1 of 1 gave a version; 1 named" in text
+    assert "SE-JKG-Valley-9e8f" in text and "1.17.1-ar-10" in text
+    devs = {d["node"]: d for d in json.loads((home / "devices.json").read_text())}
+    assert devs["9E8F7A6B"]["name"] == "SE-JKG-Valley-9e8f"
