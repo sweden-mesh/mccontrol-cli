@@ -52,7 +52,8 @@ def test_only_triggers_transmit():
 def test_result_topics():
     assert envelope.command_topic("jkg") == "meshcore/JKG/all/cmd"
     assert envelope.command_topic("JKG", "AB12CD34") == "meshcore/JKG/AB12CD34/cmd"
-    assert envelope.command_topic("JKG", "ab12cd34" + "ff" * 28) == "meshcore/JKG/AB12CD34/cmd"
+    # a whole key names the node by the whole key from ar-11 (2026-10-08); it used to be cut to 8
+    assert envelope.command_topic("JKG", "ab12cd34" + "ff" * 28) == "meshcore/JKG/AB12CD34" + "FF" * 28 + "/cmd"
     assert envelope.node_from_result_topic("meshcore/JKG/AB12CD34/res") == "AB12CD34"
     assert envelope.node_from_result_topic("meshcore/JKG/AB12CD34/cmd") is None
     with pytest.raises(envelope.NodeIdError):
@@ -123,3 +124,26 @@ def test_a_result_is_not_signed_so_it_proves_nothing_on_its_own():
     # The gap the argument names: anyone on the broker can publish this line.
     forged = envelope.parse_result("r1|1700000000|0|set autoreply.delay 60|ok", "A1B2C3D4")
     assert forged is not None and forged.ok
+
+
+# ---- the two topic forms (ar-10: 8 hex; ar-11: the whole key) --------------------------
+
+KEY = "A1B2C3D4A64AA29167DF4392538DD101A0C9C64268047B7700F55B9CC135C74A"
+
+
+def test_a_topic_takes_the_whole_key_when_known_and_the_id_otherwise():
+    assert envelope.command_topic("jkg", "A1B2C3D4") == "meshcore/JKG/A1B2C3D4/cmd"
+    assert envelope.command_topic("jkg", "A1B2C3D4", KEY) == f"meshcore/JKG/{KEY}/cmd"
+    assert envelope.command_topic("jkg", KEY) == f"meshcore/JKG/{KEY}/cmd"          # a whole key as the node
+    assert envelope.result_topic("jkg", "a1b2c3d4", KEY.lower()) == f"meshcore/JKG/{KEY}/res"
+    assert envelope.command_topic("jkg") == "meshcore/JKG/all/cmd"
+    assert envelope.node_key("A1B2C3D4") is None and envelope.node_key(KEY) == KEY
+    assert envelope.node_id(KEY) == "A1B2C3D4"
+
+
+def test_a_result_topic_yields_the_leaf_as_published_and_nothing_else():
+    assert envelope.node_from_result_topic("meshcore/JKG/A1B2C3D4/res") == "A1B2C3D4"
+    assert envelope.node_from_result_topic(f"meshcore/JKG/{KEY.lower()}/res") == KEY
+    assert envelope.node_from_result_topic("meshcore/JKG/A1B2/res") is None
+    assert envelope.node_from_result_topic("meshcore/JKG/all/cmd") is None
+    assert envelope.node_from_result_topic("meshcore/JKG/zz-not-hex/res") is None
