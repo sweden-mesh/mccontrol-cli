@@ -240,6 +240,7 @@ def test_discovery_finds_names_and_adopts_with_add(api):
     job = run(url, "discover", {"region": "JKG", "add": True})
     found = {e["node"]: e for e in job["result"]["found"]}
     assert found["A1B2C3D4"]["known_as"] == "Meadow" and not found["A1B2C3D4"]["added"]
+    assert {"A1B2C3D4", "B1C2D3E4"} <= set(job["progress"]["heard"])     # who answered, during the wait
     assert found["B1C2D3E4"]["added"] and found["B1C2D3E4"]["name"] == "SE-JKG-Uplands"
     assert call(url, "GET", "/devices/B1C2D3E4")[1]["name"] == "SE-JKG-Uplands"
     assert call(url, "POST", "/jobs/discover", {"region": " "})[0] == 400
