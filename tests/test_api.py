@@ -270,7 +270,13 @@ def test_names_versions_fleet_and_statistics(api, monkeypatch):
     job = run(url, "refresh-fleet", {})
     assert job["result"] == {"updated": 1, "failed": 2, "asked": 3}
     assert call(url, "GET", "/devices/meadow")[1]["cells"]["batt"].strip()
+    from mccontrol import beacon
+    store.update_device("A1B2C3D4", observer_id=None)                      # cold: the id is looked up once
+    asked, real = [], beacon._get
+    monkeypatch.setattr(beacon, "_get", lambda config, path, params=None: asked.append(path) or real(config, path, params))
     job = run(url, "statistics", {"device": "meadow", "range": "48h", "live": False})
+    assert sorted(asked) == ["/nodes", "/observers/2dbb8990-2a6a-4fb8-adef-8a581498a803",
+                             "/observers/2dbb8990-2a6a-4fb8-adef-8a581498a803/telemetry"]
     assert job["result"]["lines"][0].startswith("Beacon: sampled")
     assert job["result"]["sample"]["stats"]["battery_mv"] > 0 and job["result"]["sample"]["age_secs"] >= 0
     assert job["result"]["points"] and all(isinstance(p["t"], int) for p in job["result"]["points"])
