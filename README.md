@@ -136,7 +136,7 @@ key, a clock. Jobs are drawn as bars. At 80x24:
 ```
  ▞▚ M O N O L I T H ▚▞  mccontrol  amber                              00:15:57
 ╭─ ◉ DEVICES ──────────────────────────────╮╭─ ● STATUS ───────────────────────╮
-│   Name               Node     Reg  Sent  ││ BROKER  mqtt.louie.se:1883       │
+│   Name               Node     Reg  Sent  ││ BROKER  mqtt.louie.se:8883       │
 │   Far                C4D5E6F7 GOT  -     ││ KEY     2A6A1C1E…                │
 │   Meadow             A1B2C3D4 JKG  -     ││ REG     no  :register            │
 │   (unnamed)          9E8F7A6B JKG  -     ││ LINK    untested  :test          │
