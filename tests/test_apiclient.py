@@ -31,7 +31,7 @@ def test_the_client_round_trips_against_the_live_server(api):
     assert c.adopt("B2B2B2B2", "JKG")["notes"] == "found by discovery"
     assert [d["node"] for d in c.devices(sort="version", width=80)["devices"]][0] == "C4D5E6F7"
     assert c.history("meadow")["history"] == [] and c.broadcast_history(limit=3)["history"] == []
-    assert c.reads("meadow")["reads"] == []
+    assert c.reads("meadow")["reads"] == [] and c.facts("meadow") == {"node": "A1B2C3D4", "facts": [], "raw": []}
     assert c.device_commands("meadow")["groups"] and c.commands()["groups"]
     assert c.check_command("region denyf *")["caution"]
     assert c.build_command("ver", [])["command"] == "ver"
