@@ -232,7 +232,8 @@ def test_a_send_to_the_tagged_lands_an_outcome_per_device_and_keeps_history(api)
         ("A1B2C3D4", True, "> * F"), ("9E8F7A6B", False, "refused: not-allowed -- " + _help14())]
     assert job["result"]["answered"] == 2 and job["result"]["asked"] == 2
     assert [l["command"] for l in call(url, "GET", "/devices/A1B2C3D4/history")[1]["history"]] == ["region"]
-    assert call(url, "GET", "/devices/meadow/reads")[1]["reads"][0]["reply"] == "> * F"
+    read = call(url, "GET", "/devices/meadow/reads")[1]["reads"][0]
+    assert read["reply"] == "> * F" and read["verified"] is None                # the scripted broker answers r1
     known = call(url, "GET", "/devices/meadow/facts")[1]
     assert [(f["key"], f["value"], f["age"], f["source"], f["read"]) for f in known["facts"]] == [
         ("regions", "* F", "now", "region", "region")]
