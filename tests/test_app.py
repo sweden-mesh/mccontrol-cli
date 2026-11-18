@@ -130,7 +130,7 @@ def test_f7_sends_to_every_node_in_a_region_and_hears_that_regions_devices(tmp_p
                       env={"MCCONTROL_FAKE_RESULTS": fake})
     assert "EVERY node in JKG" in text
     assert "2 of 2 answered" in text                 # Far is in GOT and is not asked
-    assert '"note": "broadcast"' in (home / "history" / "A1B2C3D4.jsonl").read_text()
+    assert '"topic": "meshcore/JKG/A1B2C3D4/cmd"' in (home / "history" / "A1B2C3D4.jsonl").read_text()   # its own, no broadcast
     assert not (home / "history" / "C4D5E6F7.jsonl").exists()
 
 
