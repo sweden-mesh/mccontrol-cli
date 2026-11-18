@@ -128,7 +128,7 @@ def test_f7_sends_to_every_node_in_a_region_and_hears_that_regions_devices(tmp_p
     fake = json.dumps({"A1B2C3D4": [0, "OK"], "9E8F7A6B": [0, "OK"], "C4D5E6F7": [0, "OK"]})
     text, home = walk(tmp_path, [(DOWN, 0.3), (F[7], 0.5), (b"\r", 0.5), (b"region put se-jkp *", 0.3), (b"\r", 1.5)],
                       env={"MCCONTROL_FAKE_RESULTS": fake})
-    assert "EVERY node in JKG" in text
+    assert "EACH of your devices in JKG" in text
     assert "2 of 2 answered" in text                 # Far is in GOT and is not asked
     assert '"topic": "meshcore/JKG/A1B2C3D4/cmd"' in (home / "history" / "A1B2C3D4.jsonl").read_text()   # its own, no broadcast
     assert not (home / "history" / "C4D5E6F7.jsonl").exists()
