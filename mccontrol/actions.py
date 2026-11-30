@@ -5,7 +5,7 @@ import os
 import random
 import time
 
-from . import beacon, book, commands, denylist, envelope, firmware, mcc3, mesh, nodestats, plane, silence, store as _store, transport
+from . import beacon, book, commands, denylist, envelope, firmware, history, mcc3, mesh, nodestats, plane, silence, store as _store, transport
 from .store import _now as _store_now
 
 # Commands that take something away from a repeater. Each is sent only after the person has
@@ -830,6 +830,94 @@ def statistics(store, device, range_="24h", interval="6h", live=False, progress=
     else:
         lines = head + lines + ["", f"last {range_} at {interval}:"] + beacon.telemetry_lines(points)
     return (lines, sample, points) if details else lines
+
+
+BATTERY_MAX_DAYS = history.DROP_AFTER_SECS // 86400      # 400: the server keeps nothing older
+SPARK = "▁▂▃▄▅▆▇█"
+
+
+def battery(store, device, days=7, wait_secs=None, progress=None, client_factory=None, now=None):
+    """A node's battery history from the command server's sealed history (W-65): every alive and
+    announce it kept of the node since `days` ago, opened here with the command key, and the
+    offline marks. Returns `{node, name, days, start, state, unopened, points, lines}`: `points`
+    oldest first, `{at, kind, battery_mv, boot, uptime, version, reboot}` (battery_mv None for an
+    offline mark or a node that sends no reading, reboot True where the boot count changed),
+    `lines` the text table and the sparkline (`battery_lines`). Reads only; nothing reaches a node."""
+    key = (device.get("key") or "").upper()
+    if len(key) != 64:
+        raise envelope.EnvelopeError("the node's whole public key is needed: add it with its 64-hex key first")
+    config, seed, cache = store.config(), store.seed(), store.ecdh_cache()
+    before = len(cache)
+    now = int(time.time() if now is None else now)
+    start = max(0, now - int(days) * 86400)
+    got, state = plane.fetch_history(config, [key], start, wait_secs=wait_secs or plane.HISTORY_WAIT_SECS,
+                                     progress=progress, client_factory=client_factory, store=store)
+    points, unopened, boot = [], 0, None
+    for raw in got.get(key, []):
+        at, kind, opened, fields = plane.open_record(seed, cache, key, raw)
+        if opened == "foreign":
+            unopened += 1               # another owner's, or from before a rekey
+            continue
+        fields = fields or {}
+        reboot = boot is not None and fields.get("boot") is not None and fields["boot"] != boot
+        boot = fields.get("boot", boot)
+        points.append({"at": at, "kind": kind, "battery_mv": fields.get("battery_mv"), "boot": fields.get("boot"),
+                       "uptime": fields.get("uptime"), "version": fields.get("version"), "reboot": reboot})
+    if len(cache) != before:
+        store.save_ecdh_cache(cache)
+    out = {"node": device["node"], "name": device.get("name") or device["node"], "days": int(days), "start": start,
+           "state": state, "unopened": unopened, "points": points}
+    out["lines"] = battery_lines(out)
+    return out
+
+
+def _spark(values):
+    """One block per value, scaled from the lowest to the highest present; None is a gap."""
+    present = [v for v in values if v is not None]
+    if not present:
+        return ""
+    low, high = min(present), max(present)
+    top = len(SPARK) - 1
+    return "".join(" " if v is None else SPARK[top // 2 if high == low else round((v - low) * top / (high - low))]
+                   for v in values)
+
+
+def battery_lines(h):
+    """The table for `battery`: a row per hour (2 days or fewer) or per day, local time, with the
+    points, the lowest, highest and last reading in volts, the reboots and the offline marks; above
+    it the sparkline of each row's last reading."""
+    since = datetime.datetime.fromtimestamp(h["start"]).strftime("%Y-%m-%d %H:%M")
+    head = [f"{h['name']}: {len(h['points'])} points since {since} from the command server"]
+    if h["state"] == "cut":
+        head.append("the server's hourly cap cut the answer short; ask again later for the rest")
+    elif h["state"] == "silent":
+        head.append("the command server did not answer: the server side of the history may not be deployed there yet")
+    elif h["state"] == "partial":
+        head.append("not every part of the answer came in time; what came is shown")
+    if h["unopened"]:
+        head.append(f"{h['unopened']} records did not open with your key (another owner's, or from before a rekey)")
+    if not h["points"]:
+        return head
+    hourly = h["days"] <= 2
+    rows = {}
+    for p in h["points"]:
+        t = datetime.datetime.fromtimestamp(p["at"])
+        rows.setdefault(t.strftime("%Y-%m-%d %H:00" if hourly else "%Y-%m-%d"), []).append(p)
+    readings = [p["battery_mv"] for p in h["points"] if p["battery_mv"] is not None]
+    if not readings:
+        head.append("no battery readings: lou-20 sends none; a lou-21 node does")
+    volts = lambda mv: "-" if mv is None else f"{mv / 1000:.2f}"
+    table = [f"{'when':16} {'points':>6} {'min V':>6} {'max V':>6} {'last V':>6} {'reboots':>7} {'offline':>7}"]
+    last = []
+    for when, ps in rows.items():
+        mv = [p["battery_mv"] for p in ps if p["battery_mv"] is not None]
+        last.append(mv[-1] if mv else None)
+        table.append(f"{when:16} {len(ps):>6} {volts(min(mv) if mv else None):>6} {volts(max(mv) if mv else None):>6} "
+                     f"{volts(mv[-1] if mv else None):>6} {sum(p['reboot'] for p in ps):>7} "
+                     f"{sum(p['kind'] == 'offline' for p in ps):>7}")
+    shown = [v for v in last if v is not None]
+    spark = [f"{volts(min(shown))} V {_spark(last)} {volts(max(shown))} V"] if shown else []
+    return head + spark + [""] + table
 
 
 def refresh_fleet(store, devices, now=None):

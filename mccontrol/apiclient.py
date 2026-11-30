@@ -238,6 +238,9 @@ class Client:
     def start_statistics(self, device, range=None, interval=None, live=None):
         return self._start("statistics", device=device, range=range, interval=interval, live=live)
 
+    def start_battery(self, device, days=None):
+        return self._start("battery", device=device, days=days)
+
     def start_test(self, broker=None, region=None):
         return self._start("test", broker=broker, region=region)
 
