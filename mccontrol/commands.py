@@ -121,6 +121,8 @@ TABLE = (
     # node
     _c("set name", "node", "text", examples=("SE-JKG-Gisebo-4AC6",)),
     _c("reboot", "node"),
+    _c("advert", "node"),
+    _c("advert.zerohop", "node"),
     _c("clkreboot", "node"),
     _c("ota update", "node"),
     _c("clear stats", "node"),

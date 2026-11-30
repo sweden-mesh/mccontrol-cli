@@ -45,7 +45,6 @@ DENIED_FAMILIES = (
     ("set radio", "the radio: a wrong value takes the node off the mesh"),
     ("set tx", "the radio: a wrong value takes the node off the mesh"),
     ("set extra.sf", "the radio"), ("set dutycycle", "the radio"), ("tempradio", "the radio"),
-    ("advert", "a transmission; trigger is the one sanctioned transmit"),
     ("alert", "a transmission"),
     ("set advert.interval", "airtime"), ("set flood.advert.interval", "airtime"),
     ("time", "steps the clock that judges expiry"),
@@ -74,6 +73,7 @@ VERBS = (
     ("cmd ping", True),            # a ping to the broker and back (lou-20's name)
     ("mqtt.cmd ping", True),       # the same before lou-20 (ar-12)
     ("ota update", True),               # lou-19: one node at a time, see BROADCAST_REFUSED
+    ("advert", True), ("advert.zerohop", True),   # lou-21: one remote advert per 30 minutes, the node's limit
 )
 
 # What the broadcast topic refuses besides a transmit (`mqttCtrlBroadcastRefused`, lou-19):

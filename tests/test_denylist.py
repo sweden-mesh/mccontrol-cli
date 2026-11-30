@@ -40,7 +40,7 @@ def test_each_denied_group_is_refused_with_a_reason():
         "set repeat off": "kill switch", "set repeat on": "kill switch",
         "set freq 869.6": "radio", "set radio.rxgain 1": "radio", "set tx 20": "radio",
         "set extra.sf 1": "radio", "set dutycycle 10": "radio", "tempradio 869 62.5 8 8": "radio",
-        "advert": "transmission", "advert.zerohop": "transmission", "alert test": "transmission",
+        "alert test": "transmission",
         "set advert.interval 1": "airtime", "set flood.advert.interval 1": "airtime",
         "time 1900000000": "clock", "log": "serial", "stats-core": "serial", "stats-radio-diag": "serial",
     }
@@ -54,6 +54,9 @@ def test_the_boundary_rule_and_the_verbs():
     assert travels("set latency 1") and not travels("set lat.x 1")
     assert not travels("reboot now") and not travels("ota check x") and not travels("ota")
     assert not travels("clear") and travels("clear stats")
+    # lou-21 (L21-I8): the advert, exactly, under the node's own limit of one per 30 minutes
+    assert travels("advert") and travels("advert.zerohop")
+    assert not travels("advert now") and not travels("advertx") and not travels("advert.zerohop x")
     assert not travels("floodscan") and not travels("setx autoreply on") and not travels("regionx put se")
     assert denylist.refusal("set") == "names no setting" and denylist.refusal("get") == "names no setting"
     assert "|" in denylist.refusal("region def a|* b|*")
