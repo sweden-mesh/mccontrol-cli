@@ -2515,8 +2515,8 @@
      }
     },
     "example": {
-     "name": "LOUTEST",
-     "node": "F415473D",
+     "name": "MAST",
+     "node": "C0FFEE42",
      "region": "JKG",
      "notes": "the bench repeater"
     },
@@ -2574,7 +2574,7 @@
      "node": "B1C2D3E4",
      "region": "JKG",
      "key": null,
-     "name": "SE-JKG-Uplands"
+     "name": "SE-JKG-Hilltop"
     },
     "required": [
      "node"
@@ -3227,7 +3227,7 @@
     "example": {
      "name": "canary",
      "devices": [
-      "loutest"
+      "mast"
      ]
     }
    },
@@ -3781,7 +3781,7 @@
      "set": "add-scope",
      "arg": "se-jkp",
      "devices": [
-      "loutest"
+      "mast"
      ],
      "confirm": true
     },
