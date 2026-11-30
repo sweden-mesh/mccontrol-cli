@@ -9,10 +9,11 @@ an error; only then does a thread start.
 """
 
 import itertools
+import re
 import threading
 import uuid
 
-from .. import actions, beacon, denylist, envelope, firmware, mcc3, mesh, plane, store as _store, transport
+from .. import actions, beacon, denylist, envelope, firmware, firstkey, mcc3, mesh, plane, store as _store, transport
 from .errors import ApiError, bad, classify, not_found
 from .routes import device_of, devices_of
 
@@ -21,8 +22,10 @@ KEEP = 200                              # finished jobs remembered for GET /jobs
 # and the registration wait on paho with none, so a cancel there is noted and nothing more;
 # discovery stops its listening and the regions left, but not the name read after it.
 CANCELLABLE = {"send": True, "run-set": True, "discover": True, "refresh-names": True, "refresh-fleet": True,
-               "statistics": True, "test": False, "register": False}
+               "statistics": True, "test": False, "register": False,
+               "firstkey": False}
 _order = itertools.count()
+_HEX64 = re.compile(r"[0-9A-Fa-f]{64}")
 
 
 class Job:
@@ -341,6 +344,51 @@ def start_send(ctx, _p, _q, body):
     return 202, ctx.jobs.start("send", work).snapshot()
 
 
+def start_firstkey(ctx, _p, _q, body):
+    """W-45b: a node's first command key over an admin login through the owner's companion. The API
+    listens on 127.0.0.1 only, so the password never leaves this machine on its way here; it is
+    taken out of the body at once and is in no record, result, log or error."""
+    password = body.pop("password", None)
+    if not isinstance(password, str):
+        raise bad("password is required")
+    ref = body.get("device") if isinstance(body.get("device"), str) else ""
+    ref = ref.strip()
+    if _HEX64.fullmatch(ref):
+        node_key = ref
+    else:
+        d = device_of(ctx, ref)
+        node_key = d.get("key") or ""
+        if not _HEX64.fullmatch(node_key):
+            raise ApiError(400, "refused", "the node's whole public key is needed: add it with its 64-hex key first")
+    spec = ctx.store.config().get("companion") or ""
+    if not spec:
+        raise ApiError(400, "refused", "no companion set: mccontrol config --companion serial:PORT (or ble:, or tcp:127.0.0.1:PORT)")
+    if not firstkey.secure_link(spec):
+        raise ApiError(400, "refused", f"the companion is {spec}: an admin password crosses only a serial, Bluetooth "
+                                       "or local (tcp:127.0.0.1, e.g. an ssh -L tunnel) link")
+    problem = firstkey.password_problem(password)
+    if problem:
+        raise ApiError(400, "refused", f"the companion cuts a password to {firstkey.MAX_PASSWORD} bytes"
+                       if problem == "long" else "type the admin password")
+    reboot, name = bool(body.get("reboot")), body.get("name") if isinstance(body.get("name"), str) else ""
+    store = ctx.store
+    secret = [password]
+    del password
+
+    def work(job):
+        import asyncio
+        job.update(text="logging in")
+        try:
+            return asyncio.run(firstkey.run(store, mesh.open_companion(spec), spec, node_key, secret.pop(),
+                                            reboot=reboot, name=name))
+        except firstkey.FirstKeyError as exc:
+            raise ApiError(400, "refused", str(exc)) from None
+        finally:
+            secret.clear()
+
+    return 202, ctx.jobs.start("firstkey", work).snapshot()
+
+
 def start_run_set(ctx, _p, _q, body):
     name = (body.get("set") or "").strip().lower() if isinstance(body.get("set"), str) else ""
     steps = ctx.store.sets().get(name)
@@ -609,6 +657,7 @@ def cancel_job(ctx, params, _q, _b):
 TABLE = [
     ("GET", "/jobs", list_jobs),
     ("POST", "/jobs/send", start_send),
+    ("POST", "/jobs/firstkey", start_firstkey),
     ("POST", "/jobs/run-set", start_run_set),
     ("POST", "/jobs/discover", start_discover),
     ("POST", "/jobs/refresh-names", start_refresh_names),

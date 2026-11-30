@@ -194,6 +194,8 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     assert run(url, "test")["result"]["ok"] is False
     tested = call(url, "GET", "/config")[1]["tested"]                      # kept, so a screen can say it later
     assert tested["ok"] is False and tested["broker"] == "127.0.0.1" and tested["at"]
+    status, body = call(url, "POST", "/jobs/firstkey", {"device": "meadow", "password": "pw-not-echoed"})
+    assert status == 400 and "pw-not-echoed" not in json.dumps(body)     # no companion: refused, no job
     jobs = call(url, "GET", "/jobs")[1]["jobs"]
     assert jobs[0]["verb"] == "test" and len(jobs) == 8
     assert {j["verb"] for j in jobs if not j["cancellable"]} == {"test", "register"}
@@ -527,3 +529,26 @@ def test_an_interrupt_while_the_server_starts_leaves_nothing_serving(monkeypatch
         api_server.serve(store=object())
     started[0].join(1)
     assert not started[0].is_alive()
+
+
+def test_firstkey_runs_as_a_job_and_keeps_no_password(api, monkeypatch):
+    """W-45b-3: the job over a fake companion; the password is in no job record."""
+    from mccontrol import mesh
+
+    class Comp:
+        async def open(self): pass
+        async def close(self): pass
+        async def login(self, key, password): return {"result": "admin", "flood": True, "timeout": 0}
+        async def cli(self, key, text): return {"reply": "OK", "others": []}
+
+    _server, url, store = api
+    store.save_config(companion="serial:/dev/ttyUSB0")
+    monkeypatch.setattr(mesh, "open_companion", lambda spec: Comp())
+    job = run(url, "firstkey", {"device": "c0ffee42" + "ab" * 28, "password": "pw-not-kept", "name": "Mast"})
+    assert job["status"] == "done" and job["result"]["ok"] and [s["step"] for s in job["result"]["steps"]] == [
+        "login", "set cmd.pubkey", "set cmd on"]
+    assert "pw-not-kept" not in json.dumps(call(url, "GET", "/jobs")[1])
+    assert store.device("C0FFEE42")["mesh_only"] is True
+    store.save_config(companion="tcp:10.0.0.5:5000")
+    status, body = call(url, "POST", "/jobs/firstkey", {"device": "Mast", "password": "x"})
+    assert status == 400 and "serial, Bluetooth" in body["error"]["message"]
