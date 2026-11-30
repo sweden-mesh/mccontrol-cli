@@ -15,8 +15,8 @@ command through a relay is that mesh request wrapped in a forward,
 sealed to the relay on the relay's own mcc/cmd/<KEY>; the relay cannot
 read what it carries. mccontrol-spec's wire format has the bytes.
 
-A lou-20 node with an IATA code also accepts the old scheme below, until
-lou-21 (see [[lou20]]).
+A lou-20 node with an IATA code also accepts the old scheme below;
+lou-21 removed it (see [[lou20]]).
 
 lou-19 and older, the old scheme:
 
