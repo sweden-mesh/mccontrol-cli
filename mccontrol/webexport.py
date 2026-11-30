@@ -20,7 +20,8 @@ import json
 import pathlib
 import struct
 
-from . import actions, areas, book, commands, denylist, envelope, facts, firmware, helptext, mcc3, mesh, store, token
+from . import (actions, areas, book, commands, denylist, envelope, facts, firmware, helptext, history, mcc3, mesh, store,
+               token)
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPEC = ROOT.parent / "mccontrol-spec"         # the default --out: a spec clone beside this one
@@ -173,7 +174,7 @@ def data():
         },
         "protocol.json": {
             "_source": _source("mccontrol/envelope.py", "mccontrol/token.py", "mccontrol/mesh.py",
-                               "mccontrol/mcc3.py", "mccontrol/book.py"),
+                               "mccontrol/mcc3.py", "mccontrol/book.py", "mccontrol/history.py"),
             "topic_prefix": envelope.TOPIC_PREFIX,
             "field_sep": envelope.FIELD_SEP,
             "v1": envelope.VERSION_TAG, "v2": envelope.V2_TAG,
@@ -199,6 +200,8 @@ def data():
             "_mcc3_store_layout": MCC3_STORE_LAYOUT,
             "mcc3_book": MCC3_BOOK,
             "_mcc3_book_layout": MCC3_BOOK_LAYOUT,
+            "mcc3_history": MCC3_HISTORY,
+            "_mcc3_history_layout": MCC3_HISTORY_LAYOUT,
         },
     }
 
@@ -1115,6 +1118,174 @@ def _book_vectors(seed, other_seed):
     }
 
 
+# The sealed history on the command server (W-65): records of what arrived, fetched over MQTT.
+MCC3_HISTORY = {
+    "request_topic": history.REQUEST_TOPIC_PREFIX + "<RID>", "reply_topic": history.REPLY_TOPIC_PREFIX + "<RID>",
+    "kind": {"request": history.KIND_REQUEST, "chunk": history.KIND_CHUNK, "alive": history.KIND_ALIVE,
+             "announce": history.KIND_ANNOUNCE, "offline": history.KIND_OFFLINE},
+    "record": history.RECORD, "record_body": history.BODY, "announce_bytes": history.ANNOUNCE_TRAVEL,
+    "request_head": history.REQUEST_HEAD, "max_keys": history.MAX_KEYS, "request_sizes": list(history.REQUEST_SIZES),
+    "chunk_head": history.CHUNK_HEAD, "chunk_records": history.CHUNK_RECORDS,
+    "max_chunk_chars": history.MAX_CHUNK_CHARS, "max_packet": history.MAX_PACKET, "flags": {"last": history.FLAG_LAST, "cut": history.FLAG_CUT},
+    "tiers": {"keep_all_secs": history.KEEP_ALL_SECS, "hourly_until_secs": history.HOURLY_UNTIL_SECS,
+              "six_hourly_until_secs": history.SIX_HOURLY_UNTIL_SECS, "announce_secs": history.ANNOUNCE_SECS,
+              "drop_after_secs": history.DROP_AFTER_SECS, "hour": history.HOUR, "six_hours": history.SIX_HOURS},
+    "caps": {"requests_per_hour": history.REQUESTS_PER_HOUR, "bytes_per_hour": history.BYTES_PER_HOUR,
+             "chunks_per_answer": history.MAX_ANSWER_CHUNKS, "stored_keys": history.MAX_STORED_KEYS},
+    "vectors": "vectors/history-vectors.json",
+}
+MCC3_HISTORY_LAYOUT = {
+    "request": "base64url without padding of: kind 0x51 (Q), start (u32 LE, Unix seconds), count (u8, 1..32), "
+               "count x node key (32); published not retained on mcc/hist/<RID> by a token login, which first "
+               "subscribes to the exact mcc/h/<RID>",
+    "chunk": "base64url without padding of: kind 0x48 (H), chunk number (u16 LE, from 0), flags (u8: bit 0 the "
+             "last chunk, bit 1 cut short by a cap), node key (32), then 0..62 records of that key, oldest first; "
+             "sent on mcc/h/<RID> to the requesting client only, never retained",
+    "answer": "records that arrived at or after start, per key in the request's order, a key with none has no "
+              "chunk; at most chunks_per_answer chunks, and only while the login's answer text in the last hour "
+              "stays within bytes_per_hour: the last chunk sent is then flagged cut, and the client asks again "
+              "for what is missing; no record at all, or nothing fits: one chunk flagged last (and cut), with a "
+              "zero key and no record; a malformed request, or one over requests_per_hour, is refused at publish "
+              "and gets no answer",
+    "record": "arrival (u32 LE, the server's clock), kind (u8), 189 bytes: A the alive message's 189 bytes as "
+              "published; M the signed announce's bytes 1..164 (byte 0 is the key's first byte), zeros to 189; "
+              "O offline, the node's will or an empty alive, 189 zeros",
+    "recorded": "each alive the node publishes itself (not the retained copy the broker re-checks for a reader), "
+                "each empty alive as O, each announce that replaces the stored one by a higher (boot, sequence), "
+                "once however many Observers report it",
+    "thinning": "at least once a day per key, by age = now - arrival: under keep_all every record; then each A or O "
+                "record whose last kept record of the same kind is in the same hour (under hourly_until) or 6 h "
+                "(under six_hourly_until) bucket, arrival // size, is dropped; every M under announce_secs; "
+                "nothing at drop_after or older; a key with no record left loses its file",
+    "privacy": "every node's history is kept, there is no opt-out: the server learns the key, the kind and the "
+               "arrival time, which anyone reading mcc/alive/+ can record too, and opens nothing",
+}
+
+
+def history_vectors():
+    """vectors/history-vectors.json: records of the "battery 3920 mV" alive and the firmware's announce A1,
+    an offline mark, requests, answers, thinning at each tier edge and the refusals."""
+    s = MCC3_SEEDS
+    cmd_key, node = envelope.public_key_hex(s["command"]), envelope.public_key_hex(s["node"])
+    other = envelope.public_key_hex(s["other_node"])
+    k = mcc3.owner_keys(s["command"], node)
+    k_malive = mcc3.malive_key(mcc3.shared_secret(s["command"], node), node)
+    alive = next(a for a in mcc3_vectors()["alive"] if a["name"].startswith("battery 3920 mV"))
+    a1_fields = {"boot": 7, "sequence": 1, "uptime": 42, "clock": 1795000000, "last_counter": 12, "flags": 12,
+                 "battery_mv": 3987, "version": "lou-21-arrc", "name": "SE-JKP-LOUTEST2"}
+    a1 = mcc3.sign_announce(s["node"], mcc3.seal_announce(k_malive, cmd_key, node, a1_fields))
+    t0 = 1795000010
+    rec_alive = history.record(t0, history.KIND_ALIVE, mcc3.unb64(alive["payload"]))
+    rec_ann = history.record(t0 + 60, history.KIND_ANNOUNCE, a1)
+    rec_off = history.record(t0 + 900, history.KIND_OFFLINE)
+    records = [
+        {"name": "R1 the alive vector 'battery 3920 mV' as it arrived", "arrival": t0, "kind": history.KIND_ALIVE,
+         "source": "mcc3-vectors.json alive: " + alive["name"], "published": alive["payload"],
+         "record": rec_alive.hex().upper(), "opened": mcc3.open_alive(k, alive["payload"])},
+        {"name": "R2 the firmware's announce A1 (malive-vectors.json), its byte 0 dropped", "arrival": t0 + 60,
+         "kind": history.KIND_ANNOUNCE, "source": "malive-vectors.json announces: A1",
+         "published": a1.hex().upper(), "record": rec_ann.hex().upper(),
+         "opened": mcc3.open_signed_announce(k_malive, cmd_key, a1)},
+        {"name": "R3 offline: the will, an empty alive", "arrival": t0 + 900, "kind": history.KIND_OFFLINE,
+         "published": "", "record": rec_off.hex().upper(), "opened": None},
+    ]
+    stored = {node: [rec_alive, rec_ann, rec_off]}
+
+    def req(name, start, keys):
+        payload = history.encode_request(start, keys)
+        return {"name": name, "start": start, "keys": keys, "bytes": len(mcc3.unb64(payload)), "payload": payload}
+
+    def ans(name, start, keys, store_):
+        chunks = history.answer(start, keys, store_)
+        return {"name": name, "start": start, "keys": keys,
+                "stored": {key: [r.hex().upper() for r in recs] for key, recs in store_.items()},
+                "chunks": chunks}
+
+    many = {node: [history.record(t0 + 900 * i, history.KIND_ALIVE, mcc3.unb64(alive["payload"]))
+                   for i in range(history.CHUNK_RECORDS + 1)]}
+    answers = [
+        ans("H1 two keys, the second with no record: one chunk, last", 0, [node, other], stored),
+        ans("H2 start after the alive: the announce and the offline mark", t0 + 1, [node], stored),
+        ans("H3 nothing at or after start: one empty chunk, last, zero key", t0 + 901, [node], stored),
+        ans(f"H4 {history.CHUNK_RECORDS + 1} records: {history.CHUNK_RECORDS} in chunk 0, 1 in chunk 1 (last)", 0,
+            [node], many),
+    ]
+    first = len(answers[3]["chunks"][0])
+    answers.append({**ans("H5 the same with a budget that holds the first chunk only: it is last and cut", 0, [node],
+                          many), "budget": first + 10,
+                    "chunks": history.answer(0, [node], many, budget=first + 10)})
+    answers.append({**ans("H6 a budget that holds nothing: one empty chunk, last and cut", 0, [node], many),
+                    "budget": 10, "chunks": history.answer(0, [node], many, budget=10)})
+    answers.append({**ans("H7 two keys, at most one chunk: the second key's is not sent", 0, [node, other],
+                          {node: [rec_alive], other: [rec_off]}), "max_chunks": 1,
+                    "chunks": history.answer(0, [node, other], {node: [rec_alive], other: [rec_off]}, max_chunks=1)})
+
+    now = 1829995200                                     # on a 6-hour boundary, so the buckets read plainly
+    day = 86400
+    edges = [   # kind, age, kept, why
+        ("M", 400 * day, False, "an announce at 400 days: dropped"),
+        ("A", 400 * day, False, "400 days: dropped"),
+        ("A", 400 * day - 1, True, "the last second before the drop, the first of its 6 h"),
+        ("M", 399 * day, True, "an announce under 400 days"),
+        ("A", 120 * day + 3 * 3600, True, "6-hour: the first of its 6 h"),
+        ("A", 120 * day + 3600, False, "6-hour: the 6 h of the last kept alive"),
+        ("A", 90 * day, True, "the 6-hour tier's youngest second, another 6 h"),
+        ("A", 90 * day - 1, False, "hourly: the hour of the last kept alive (kept in the 6-hour tier)"),
+        ("A", 30 * day + 1800, True, "hourly: the first of its hour"),
+        ("A", 30 * day + 1200, False, "hourly: the hour of the last kept alive"),
+        ("O", 30 * day + 1100, True, "hourly: the first offline mark of that hour (kinds apart)"),
+        ("M", 30 * day + 1000, True, "an announce"),
+        ("A", 7 * day + 600, True, "hourly: the first of its hour"),
+        ("A", 7 * day + 300, False, "hourly: the hour of the last kept alive"),
+        ("A", 7 * day, True, "the hourly tier's youngest second, another hour"),
+        ("A", 7 * day - 1, True, "keep-all, though in the hour of the one before"),
+    ]
+    order = sorted(edges, key=lambda e: -e[1])          # file order: oldest first
+    body_of = {"A": (history.KIND_ALIVE, mcc3.unb64(alive["payload"])), "M": (history.KIND_ANNOUNCE, a1),
+               "O": (history.KIND_OFFLINE, b"")}
+    thin_in = [history.record(now - age, *body_of[kind]) for kind, age, _, _ in order]
+    kept = history.thin(thin_in, now)
+    thinning = {"now": now, "records": [{"kind": kind, "age": age, "arrival": now - age, "kept": r in kept, "why": why}
+                                        for (kind, age, _, why), r in zip(order, thin_in)]}
+    if [r in kept for r in thin_in] != [e[2] for e in order]:
+        raise AssertionError("history.thin disagrees with the tier edges written here")
+
+    ok = mcc3.unb64(history.encode_request(0, [node]))
+    chunk = mcc3.unb64(answers[0]["chunks"][0])
+    refusals = [
+        {"name": "request: no key", "kind": "request", "input": mcc3.b64(b"Q" + bytes(5)), "outcome": "bad-size"},
+        {"name": "request: 33 keys", "kind": "request",
+         "input": mcc3.b64(b"Q" + bytes(4) + bytes([33]) + bytes(32 * 33)), "outcome": "bad-size"},
+        {"name": "request: count says 2, one key", "kind": "request", "input": mcc3.b64(_set(ok, 5, 2)),
+         "outcome": "bad-size"},
+        {"name": "request: wrong kind", "kind": "request", "input": mcc3.b64(_set(ok, 0, 0x52)),
+         "outcome": "not-request"},
+        {"name": "chunk: wrong kind", "kind": "chunk", "input": mcc3.b64(_set(chunk, 0, 0x49)),
+         "outcome": "not-chunk"},
+        {"name": "chunk: a record one byte short", "kind": "chunk", "input": mcc3.b64(chunk[:-1]),
+         "outcome": "not-chunk"},
+        {"name": "record: unknown kind", "kind": "record", "input": _set(rec_alive, 4, 0x42).hex().upper(),
+         "outcome": "unknown-kind"},
+        {"name": "record: announce padding not zero", "kind": "record",
+         "input": _set(rec_ann, history.RECORD - 1, 1).hex().upper(), "outcome": "bad-padding"},
+    ]
+    return {
+        "_source": _source("mccontrol/history.py", "mccontrol/mcc3.py"),
+        "_doc": "docs/wire-format-mcc3.md, History",
+        "constants": MCC3_HISTORY,
+        "keys": {"command_seed": s["command"], "command_key": cmd_key, "node": node, "other_node": other,
+                 "k_alive": k["alive"].hex().upper(), "k_malive": k_malive.hex().upper()},
+        "records": records,
+        "topics": {"rid": MCC3_RID.hex().upper(), "request": history.request_topic(MCC3_RID),
+                   "reply": history.reply_topic(MCC3_RID)},
+        "requests": [req("Q1 one key from the start", 0, [node]),
+                     req("Q2 two keys since an arrival", t0 + 1, [node, other])],
+        "answers": answers,
+        "thinning": thinning,
+        "refusals": refusals,
+    }
+
+
 # -- files -----------------------------------------------------------------------------------
 
 def _dump(obj):
@@ -1126,6 +1297,7 @@ def files():
     out = {f"data/{name}": _dump(obj) for name, obj in data().items()}
     out["vectors/vectors.json"] = _dump(vectors())
     out["vectors/mcc3-vectors.json"] = _dump(mcc3_vectors())
+    out["vectors/history-vectors.json"] = _dump(history_vectors())
     return out
 
 
