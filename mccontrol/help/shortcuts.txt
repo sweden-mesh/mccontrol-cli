@@ -16,7 +16,7 @@ interface is in [[keys]]. On the command line the same slots are
 
   mccontrol shortcuts                 list them
   mccontrol shortcuts --set 7 "get flood.max"
-  mccontrol alt 2 loutest             send slot 2's command to loutest
+  mccontrol alt 2 mast                send slot 2's command to mast
   mccontrol alt 1 JKG --all           to every node in a region
 
 See [[send]], [[keys]] and [[commands]].

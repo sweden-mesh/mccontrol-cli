@@ -141,7 +141,7 @@ TABLE = (
     _c("set mqtt5.preset", "MQTT", "text", examples=("custom",)),
     _c("set mqtt6.preset", "MQTT", "text", examples=("custom",)),
     # node
-    _c("set name", "node", "text", examples=("SE-JKG-Gisebo-4AC6",)),
+    _c("set name", "node", "text", examples=("SE-JKG-Meadow-A1B2",)),
     _c("reboot", "node"),
     _c("advert", "node"),
     _c("advert.zerohop", "node"),

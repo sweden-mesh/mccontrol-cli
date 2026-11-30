@@ -23,7 +23,7 @@ Set it up
      Give it no region. In the web app: Add nodes, "Add a node by its
      public key".
   4. Send the first command over the mesh, by name:
-       mccontrol send cabin ver --via relay:loutest
+       mccontrol send cabin ver --via relay:mast
        mccontrol send cabin ver --via mesh
      The answer carries the version, and from it the tool knows the
      node is mesh only. Until then the web app's node settings have

@@ -13,7 +13,7 @@ the panels; Enter on a history line opens the whole reply.
 
 The top line is the menu bar (F10 or Alt+letter). The bottom line is the
 key bar: the ten function keys and what each does here. The line above it
-is the command line, a prompt naming where it sends ("Gisebo>", "2
+is the command line, a prompt naming where it sends ("Meadow>", "2
 tagged>"): Tab to it or click it, type a command, Enter sends it to the
 tagged devices or the cursor device, with the same confirm as F2. What
 came back, or why nothing was sent, scrolls up in the right panel.

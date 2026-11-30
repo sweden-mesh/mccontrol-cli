@@ -11,22 +11,22 @@ The same work without the screens:
   mccontrol add <name> <64-hex key>     by its whole key, no region (lou-20)
   mccontrol add <name> <8-hex node> <region> [notes]     (lou-19 and older)
   mccontrol devices                     list your devices
-  mccontrol send loutest region put se-jkp '*'
+  mccontrol send mast region put se-jkp '*'
   mccontrol send JKG region allowf se-jkp --all    each of your nodes in JKG
   mccontrol send se-jkp ver --county    each node with that region home
-  mccontrol send loutest region --dry-run     sign and print, send nothing
-  mccontrol regions loutest             read the map
-  mccontrol group create canary loutest gisebo   a named group of devices
+  mccontrol send mast region --dry-run        sign and print, send nothing
+  mccontrol regions mast                read the map
+  mccontrol group create canary mast meadow      a named group of devices
   mccontrol group add|remove canary <device...>
   mccontrol group send canary ver       each member in turn, its own topic
   mccontrol groups                      the groups and their members
-  mccontrol history loutest             each line says its road (mqtt, mesh, relay)
+  mccontrol history mast                each line says its road (mqtt, mesh, relay)
   mccontrol config --companion tcp:10.0.0.5:5000   your radio, for the mesh
-  mccontrol send loutest ver --via mesh       through your companion
-  mccontrol send loutest ver --via auto       the mesh when MQTT has failed
-  mccontrol send cabin ver --via relay:loutest    loutest sends it by radio
-  mccontrol send cabin ver --via relay:loutest --route flood
-  mccontrol send cabin time now --via relay:loutest    mend its clock
+  mccontrol send mast ver --via mesh          through your companion
+  mccontrol send mast ver --via auto          the mesh when MQTT has failed
+  mccontrol send cabin ver --via relay:mast       mast sends it by radio
+  mccontrol send cabin ver --via relay:mast --route flood
+  mccontrol send cabin time now --via relay:mast       mend its clock
   python -m mccontrol.rekey start|send|status|finish   a new key, no visit
   mccontrol help [topic]                this help as text
 

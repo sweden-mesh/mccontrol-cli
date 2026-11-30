@@ -185,7 +185,7 @@ columns the directory shows.
   per-node command on its own topic, through its own region's broker, one after another as a
   send to the tagged does: never a broadcast, no firmware change. Every member's history keeps
   the command and its answer; a member that refuses, stays silent or cannot take the command
-  is reported and the rest still go. `mccontrol group create canary loutest gisebo`,
+  is reported and the rest still go. `mccontrol group create canary mast meadow`,
   `group add|remove|show|delete`, `mccontrol groups`, and `mccontrol group send canary ver`,
   which prints a line per device and `canary: 2 of 2 sent; 1 ok, 1 refused, 0 no answer`.
   The API has `/groups` and a `group` target on `/jobs/send` and `/jobs/run-set`.
@@ -202,22 +202,22 @@ columns the directory shows.
 ## The command line
 
 ```
-mccontrol send loutest region put se-jkp '*'
+mccontrol send mast region put se-jkp '*'
 mccontrol send JKG region allowf se-jkp --all # each of your devices in JKG, one command each
 mccontrol send se-jkp ver --county       # each of your nodes whose region home is se-jkp
-mccontrol send loutest region --dry-run
-mccontrol regions loutest
-mccontrol alt 2 loutest                  # shortcut 2 (ver); mccontrol shortcuts lists and --set changes them
-mccontrol run add-scope loutest se-jkp   # a command set, step by step, stopping at the first refusal; mccontrol sets lists them
-mccontrol stats loutest --range 48h      # from Beacon (beacon.meshcore-jkp.se by default; mccontrol config --beacon-url for another)
+mccontrol send mast region --dry-run
+mccontrol regions mast
+mccontrol alt 2 mast                     # shortcut 2 (ver); mccontrol shortcuts lists and --set changes them
+mccontrol run add-scope mast se-jkp      # a command set, step by step, stopping at the first refusal; mccontrol sets lists them
+mccontrol stats mast --range 48h         # from Beacon (beacon.meshcore-jkp.se by default; mccontrol config --beacon-url for another)
 mccontrol fleet                          # the directory with Batt and Seen refreshed from Beacon
 mccontrol refresh [device...]            # get name and ver over the control plane; names the unnamed
-mccontrol reads loutest                  # what it last answered to each read, with the age
+mccontrol reads mast                     # what it last answered to each read, with the age
 mccontrol commands [device]              # the command table; with a device, what its firmware lacks is marked
-mccontrol history loutest                # a forged reply says BAD SIGNATURE, an unsigned one (unsigned)
+mccontrol history mast                   # a forged reply says BAD SIGNATURE, an unsigned one (unsigned)
 mccontrol group send canary ver          # each device of a group in turn; mccontrol groups lists them
-mccontrol send loutest ver --via mesh    # over LoRa through your companion; --via auto picks the road
-mccontrol send cabin ver --via relay:loutest   # loutest, on MQTT, sends it over LoRa and returns the answer
+mccontrol send mast ver --via mesh       # over LoRa through your companion; --via auto picks the road
+mccontrol send cabin ver --via relay:mast      # mast, on MQTT, sends it over LoRa and returns the answer
 mccontrol devices | add | remove | discover | key | keygen | config | test | help
 ```
 
@@ -255,7 +255,7 @@ set cmd on                                  # get cmd then says: mesh only
 
 ```
 mccontrol add cabin <the node's 64-hex public key>     # no region; it is never discovered
-mccontrol send cabin ver --via relay:loutest           # through an Observer node of yours, or
+mccontrol send cabin ver --via relay:mast              # through an Observer node of yours, or
 mccontrol send cabin ver --via mesh                    # through your companion radio
 ```
 
@@ -284,10 +284,10 @@ once: `mccontrol config --companion tcp:HOST:PORT` (a Wi-Fi companion, see below
 **The recipe.**
 
 ```
-mccontrol send loutest set wifi.ssid HomeNet --via mesh      # or set wifi.pwd, or:
-mccontrol send loutest set cmd on mqtt-meshcore.louie.se --via mesh
-mccontrol send loutest reboot --via mesh                     # answers nothing: it restarts first
-mccontrol send loutest ver                                   # a few minutes later: back on MQTT?
+mccontrol send mast set wifi.ssid HomeNet --via mesh         # or set wifi.pwd, or:
+mccontrol send mast set cmd on mqtt-meshcore.louie.se --via mesh
+mccontrol send mast reboot --via mesh                        # answers nothing: it restarts first
+mccontrol send mast ver                                      # a few minutes later: back on MQTT?
 ```
 
 A lou-20 node takes the sealed request (sub-type `0xC2`, a command of at most 57 bytes); one on
@@ -324,7 +324,7 @@ the road of every command (`mqtt`, `mesh` or `relay`).
 ### Through a relay (lou-20)
 
 A node of yours on MQTT can send the mesh request for you, so no companion is needed:
-`mccontrol send cabin ver --via relay:loutest`. The relay is an Observer `rc` or `arrc` image that
+`mccontrol send cabin ver --via relay:mast`. The relay is an Observer `rc` or `arrc` image that
 holds the same command key as the target and is in radio reach of it; it serves that key only,
 runs nothing itself and cannot read what it carries. The relay sends it direct with no hops, which is
 right when the node hears the relay itself. Further away, give the hops (`--path A1B2`, or

@@ -18,10 +18,10 @@ The pictures are an invented fleet, made by `scripts/screenshots.py`. As text, a
 ```
    Devices   Send   View   Keys   Options   Help
 ╔══════════════ Devices ═══════════════╗╔════════════ Command line ════════════
-║ Name               Node     Reg  Sent║║ Gisebo> get txdelay
-║ Far                FD700369 GOT  -   ║║   1 of 1 answered.
-║ Gisebo             4AC61A7F JKG  now ║║   Gisebo       > 0.5
-║ (unnamed)          65C1D12C JKG  -   ║║
+║ Name               Node     Reg  Sent║║ Meadow> get txdelay
+║ Far                C4D5E6F7 GOT  -   ║║   1 of 1 answered.
+║ Meadow             A1B2C3D4 JKG  now ║║   Meadow       > 0.5
+║ (unnamed)          9E8F7A6B JKG  -   ║║
 ║                                      ║║
 ║                                      ║║
 ║                                      ║║
@@ -38,7 +38,7 @@ The pictures are an invented fleet, made by `scripts/screenshots.py`. As text, a
 ║                                      ║║
 ║                                      ║║
 ╚═ 3 devices ══════════════════════════╝╚══════════════════════════════════════
-Gisebo> Tab here or click to type a command
+Meadow> Tab here or click to type a command
  1Help   2Send   3Hist   4Edit   5Disco  6Regns  7All    8Del    9Menu  10Quit
 ```
 
@@ -61,7 +61,7 @@ panels.
 - **The right panel** follows the cursor: the device's history, newest first. After a send it
   shows that send's results, after a discovery what answered (Ins tags, F5 adds the tagged, F7
   adds all, Esc returns); `h` shows every device's command history in blocks, newest first --
-  `65c1d1│ > get ver`, `      │ < 1.2` -- with BAD SIGNATURE on a forged reply and (unsigned)
+  `9e8f7a│ > get ver`, `      │ < 1.2` -- with BAD SIGNATURE on a forged reply and (unsigned)
   after one from older firmware; and the command line's console lands here. Enter opens a line
   whole.
 - **Stats** (lower right): what is known about the cursor device -- tx, rx and direct tx delay,
@@ -70,7 +70,7 @@ panels.
   answer to each read and every command's reply, so it changes the moment a result lands; a
   forged answer teaches nothing. Enter on a line reads it again.
 - **The command line** above the key bar, as Norton Commander kept its DOS prompt: it names
-  where it sends (`Gisebo>`, `2 tagged>`). Tab to it (after the three panels) or click it, type
+  where it sends (`Meadow>`, `2 tagged>`). Tab to it (after the three panels) or click it, type
   a command, Enter sends it as F2 would -- the tagged devices or the cursor one, a command that
   takes something away confirmed first -- and the answers, or why nothing was sent, scroll up in
   the right panel. Up and Down recall what was sent; Esc leaves.

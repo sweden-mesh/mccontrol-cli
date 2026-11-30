@@ -112,7 +112,7 @@ def heard_text(device, now=None):
 
 def relays_text(device, devices=()):
     """The Observers that caught a node's announce, in the order a relay is chosen (`devices`
-    are yours): `Vindskydd (yours, direct, 5 dB), 7316CA78 (2 hops, -4 dB, moved down: no answer
+    are yours): `Vindskydd (yours, direct, 5 dB), 7A8B9C0D (2 hops, -4 dB, moved down: no answer
     twice)`. Empty when none."""
     from . import actions          # the ranking lives with the relay road
     parts = []

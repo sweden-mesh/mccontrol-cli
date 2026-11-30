@@ -8,7 +8,7 @@ how many answered.
 
 The command line at the bottom of the results tile does the same without
 an overlay: Tab to it (or click it), type, Enter. It names its target
-before the arrow ("Gisebo ▶", "2 tagged ▶"); the replies land above it as
+before the arrow ("Meadow ▶", "2 tagged ▶"); the replies land above it as
 they arrive, and a command it cannot send -- one the node would refuse,
 a caution answered with anything but "y", tags in two regions -- is said
 on a line of its own there instead. Up and Down recall what was sent.

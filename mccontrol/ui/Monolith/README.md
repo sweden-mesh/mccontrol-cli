@@ -23,7 +23,7 @@ The pictures are an invented fleet, made by `scripts/screenshots.py`. As text, a
 │   Meadow             A1B2C3D4 JKG  -     ││ REG     no  :register            │
 │   (unnamed)          9E8F7A6B JKG  -     ││ LINK    untested  :test          │
 │                                          │╰──────────────────────────────────╯
-│                                          │╭─ ● STATS GISEBO ─────────────────╮
+│                                          │╭─ ● STATS MEADOW ─────────────────╮
 │                                          ││ A1B2C3D4  JKG  ver ?             │
 │                                          ││ ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
 │                                          ││ tx delay          0.7        2 d │
@@ -32,11 +32,11 @@ The pictures are an invented fleet, made by `scripts/screenshots.py`. As text, a
 │                                          ││ autoreply mode    flood      3 d │
 ╰───────────────────── 3 devices  by name ─╯╰─── dim: unsigned  ↵ reads again ─╯
 ╭─ ● HISTORY ──────────────────────────────╮╭─ ● RESULTS ──────────────────────╮
-│ 65c1d1 │ > get ver                       ││ Nothing run yet: type below.     │
+│ 9e8f7a │ > get ver                       ││ Nothing run yet: type below.     │
 │        │ < louie-magic-fw-1.2            ││                                  │
 │        │ > get tx.delay                  ││                                  │
 │        │ < 0.5                           ││                                  │
-│ 4ac61a │ > region                        ││                                  │
+│ a1b2c3 │ > region                        ││                                  │
 │        │ < * F                           ││ Meadow ▶ Tab: type a command     │
 ╰──────────────────────────────────────────╯╰────────────────────── Tab types ─╯
  : menu ↵ cmds ␣ tag c send a all s stat d find k keys Del forget ? help q quit
@@ -49,7 +49,7 @@ header is the block-letter title:
   █▀▀█▀▀█ █▀▀▀█ █▀▀▀█ █▀▀▀█ █     █ ▀▀█▀▀ █   █                                           mccontrol ┄┄┄ fleet control
   █  █  █ █▄▄▄█ █   █ █▄▄▄█ █▄▄▄▄ █   █   █▀▀▀█                                           00:15:57  up 00:15:57
 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-╭─ ◉ DEVICES ──────────────────────────────────╮╭─ ● STATS GISEBO ─────────────────────╮╭─ ● CLOCK ────────────────────╮
+╭─ ◉ DEVICES ──────────────────────────────────╮╭─ ● STATS MEADOW ─────────────────────╮╭─ ● CLOCK ────────────────────╮
 │   Name               Node     Reg  Sent      ││ A1B2C3D4  JKG  ver ?                 ││      ▀█  ▀█    ▀▀█ ▀▀█       │
 │   Far                C4D5E6F7 GOT  -         ││ ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ││       █   █  ▀  ▀█ █▀▀       │
 │   Meadow             A1B2C3D4 JKG  -         ││ tx delay          0.7            2 d ││      ▄█▄ ▄█▄ ▀ ▄▄█ █▄▄       │
@@ -65,17 +65,17 @@ header is the block-letter title:
 │                                              ││                                      ││ JOBS    0 running, 0 kept    │
 │                                              ││                                      │╰──────────────────────────────╯
 │                                              ││                                      │╭─ ● HISTORY ──────────────────╮
-│                                              ││                                      ││ 65c1d1 │ > get ver           │
+│                                              ││                                      ││ 9e8f7a │ > get ver           │
 │                                              │╰─────── dim: unsigned  ↵ reads again ─╯│        │ < louie-magic-fw-1… │
 │                                              │╭─ ● RESULTS ──────────────────────────╮│        │ > get tx.delay      │
 │                                              ││ Nothing run yet: type below.         ││        │ < 0.5               │
-│                                              ││                                      ││ 4ac61a │ > region            │
+│                                              ││                                      ││ a1b2c3 │ > region            │
 │                                              ││                                      ││        │ < * F               │
 │                                              ││                                      ││        │ > set txdelay 0.7   │
 │                                              ││                                      ││        │ < OK                │
 │                                              ││                                      ││ JKG*   │ > get name          │
 │                                              ││                                      ││        │ < 2 of 2 answered   │
-│                                              ││                                      ││ fd7003 │ > set txdelay 9     │
+│                                              ││                                      ││ c4d5e6 │ > set txdelay 9     │
 │                                              ││                                      ││        │ < refused not-allo… │
 │                                              ││                                      ││                              │
 │                                              ││                                      ││                              │
@@ -117,7 +117,7 @@ header is the block-letter title:
 - **HISTORY**: one block per device, newest first, the short id once, then each of its last six
   commands and what came back:
   ```
-  65c1d1 │ > get ver
+  9e8f7a │ > get ver
          │ < louie-magic-fw-1.2
          │ > get tx.delay
          │ < 0.5

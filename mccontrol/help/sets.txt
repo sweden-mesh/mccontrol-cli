@@ -20,7 +20,7 @@ line:
   mccontrol sets                                   list them
   mccontrol sets --set reads ver "get name"        define one
   mccontrol sets --remove reads
-  mccontrol run add-scope loutest se-jkp           run one
+  mccontrol run add-scope mast se-jkp              run one
   mccontrol run add-scope JKG se-jkp --all         each device in JKG
 
 A step that takes something away (see [[cautions]]) is confirmed before

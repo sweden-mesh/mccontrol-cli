@@ -16,7 +16,7 @@ credentials. The default is beacon.meshcore-jkp.se, which covers Sweden; the
 configuration has the URL for another region's Beacon, and so does
 
   mccontrol config --beacon-url https://beacon.example/api/v1
-  mccontrol stats loutest [--live] [--range 24h|48h|168h] [--interval 1h|6h|24h]
+  mccontrol stats mast [--live] [--range 24h|48h|168h] [--interval 1h|6h|24h]
 
 Refreshing Batt and Seen fills the directory's columns -- battery in
 volts and the age of the node's last status -- for the tagged devices,

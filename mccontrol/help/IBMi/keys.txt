@@ -48,7 +48,7 @@ Commands, typed on any ===> line:
 it acts on -- and what came back scrolls up above the line, kept for the
 session; Up and Down recall, F3 leaves. "history" (or 12) is Display
 Command History: per device its last commands, newest first, in the form
-"65c1d1 | > get ver" / "       | < 1.2"; a send to a region is "JKG*".
+"9e8f7a | > get ver" / "       | < 1.2"; a send to a region is "JKG*".
 
 On Work with Devices they act on the tagged rows, or the cursor row:
 "send <command>" needs no device there, and "stats [24h|48h|168h]" shows

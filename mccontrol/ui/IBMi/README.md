@@ -125,7 +125,7 @@ line of its own and not sent. Up and Down recall; F3 leaves.
 in the operator's form
 
 ```
-65c1d1 | > get ver
+9e8f7a | > get ver
        | < louie-magic-fw-1.2
        | > get tx.delay
        | < 0.5
