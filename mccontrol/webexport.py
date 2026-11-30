@@ -784,7 +784,8 @@ def mcc3_vectors():
               alive("no region, clock unset, every field at its longest", 0x41,
                     **{**base, "clock": 0, "flags": 0x06, "mesh": 0, "via": 1, "region": "",
                        "version": "v" * 40, "name": "SE-JKG-" + "Ö" * 20}),
-              alive("relaying on: flags bit 4", 0x42, **{**base, "sequence": 2, "flags": 0x1B})]
+              alive("relaying on: flags bit 4", 0x42, **{**base, "sequence": 2, "flags": 0x1B}),
+              alive("battery 3920 mV: byte 31 is 71 (lou-21)", 0x43, **{**base, "sequence": 3, "version": "lou-21", "battery_mv": 3920})]
 
     # Refusals: what each side gets back when it opens these. "node" opens with its seed and the
     # command key; "owner" with the 32-byte keys given.
@@ -969,6 +970,8 @@ def mcc3_vectors():
             "command_pads": list(mcc3.COMMAND_PADS), "command_sizes": list(mcc3.COMMAND_SIZES),
             "result_pads": list(mcc3.RESULT_PADS), "result_sizes": list(mcc3.RESULT_SIZES),
             "alive_plaintext": mcc3.ALIVE_PLAIN, "alive_size": mcc3.ALIVE_SIZE,
+            "alive_battery": {"at": 31, "base_mv": mcc3.ALIVE_BATTERY_BASE_MV, "step_mv": mcc3.ALIVE_BATTERY_STEP_MV,
+                              "none": 0, "max": 255, "from": 21},
             "max_command": mcc3.MAX_COMMAND, "mesh_request": mcc3.MESH_REQUEST_LEN,
             "mesh_command_field": mcc3.MESH_COMMAND_FIELD, "mesh_max_command": mcc3.MESH_MAX_COMMAND,
             "mesh_max_reply": mcc3.MESH_MAX_REPLY,

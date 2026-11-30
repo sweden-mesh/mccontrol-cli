@@ -94,7 +94,11 @@
   "get cmd.mesh": 20,
   "get alive.interval": 20,
   "set relay any": 21,
-  "get relay.guest": 21
+  "get relay.guest": 21,
+  "get announce.low": 21,
+  "get announce.critical": 21,
+  "set announce.low": 21,
+  "set announce.critical": 21
  },
  "v2_from": 13,
  "utf8_from": 17,

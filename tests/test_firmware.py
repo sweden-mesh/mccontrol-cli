@@ -114,3 +114,14 @@ def test_a_node_added_by_key_with_no_version_and_no_region_takes_mcc3():
     assert actions.scheme({"node": "BBBBBBBB", "key": key, "region": "JKG"}) == "old"
     assert actions.scheme({"node": "BBBBBBBB", "key": "BBBBBBBB", "region": ""}) == "old"
     assert actions.scheme({"node": "BBBBBBBB", "key": key, "region": "", "ver": "v1.18.0-lou-19-arrc-observer-1a2b3c4d"}) == "old"
+
+
+def test_a_setting_with_a_value_arrives_with_its_name():
+    lou20 = "nrf52-v1.18.0-lou-20-rc-1a2b3c4d"
+    lou21 = "nrf52-v1.18.0-lou-21-rc-1a2b3c4d"
+    for c in ("set announce.low 3600", "set announce.critical 0", "get announce.low", "get announce.critical"):
+        assert firmware.arrived_in(c) == 21, c
+        assert not firmware.admits(lou20, c) and firmware.admits(lou21, c), c
+    assert firmware.arrived_in("set announce.lowx 1") == 0       # the name ends at a space or a dot
+    assert firmware.arrived_in("get relay.guest") == 21 and firmware.arrived_in("get relay") == 20
+    assert firmware.arrived_in("set relay  any") == 21 and firmware.arrived_in("ver") == 0
