@@ -41,7 +41,8 @@
   "head": 73,
   "response_head": 9,
   "mesh_only_region": "mesh",
-  "clock_set_from": 1735689600
+  "clock_set_from": 1735689600,
+  "road": "the lou-19 mesh road (sub-type 0xC1), which lou-20 also takes and lou-21 refuses; the 0xC2 road of lou-20 and later is in vectors/mcc3-vectors.json (constants, mesh_requests)"
  },
  "_mesh_layout": {
   "request": "subtype(1) | counter(4 LE) | expiry(4 LE) | raw Ed25519 signature(64) | command UTF-8; the companion prepends its 4-byte tag",
@@ -58,16 +59,10 @@
   "result_size": 285,
   "path": 57,
   "body": 132,
-  "min_body": 74,
+  "min_body": 132,
   "body_subtypes": [
-   193,
    194
   ],
-  "body_subtypes_from": {
-   "lou-21": [
-    194
-   ]
-  },
   "result_plaintext": 256,
   "result_path": 64,
   "max_response": 167,

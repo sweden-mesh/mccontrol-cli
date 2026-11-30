@@ -70,7 +70,8 @@ RESULT_HELP = {
     12: "The node has no clock yet, so it cannot judge expiry. Send it time now over the mesh or through a "
         "relay (lou-20 and later), or sync its clock from a companion logged in as admin.",
     13: "The command holds a character the node refuses: a control character, the | separator or broken UTF-8.",
-    14: "The command is not on the node's allowlist. Only what its firmware admits travels this way.",
+    14: "The node's deny list refuses the command, or its firmware does not admit it. Only what the firmware "
+        "admits travels this way.",
     15: "The node has no command key provisioned. Set cmd.pubkey over serial first.",
     16: "The signature did not verify. The node holds a different public key than this one.",
     17: "The node's rate limit refused it. Wait a few minutes.",

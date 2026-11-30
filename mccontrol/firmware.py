@@ -69,7 +69,11 @@ ARRIVED = {"mqtt.cmd ping": 12, "cmd ping": 20, "ota update": 19,
            "get relay": 20, "get sensors": 20, "set relay off": 20, "set relay own": 20,
            "get cmd.mesh": 20, "get alive.interval": 20, "set relay any": 21, "get relay.guest": 21,
            "get announce.low": 21, "get announce.critical": 21,
-           "set announce.low": 21, "set announce.critical": 21, "advert": 21, "advert.zerohop": 21}
+           "set announce.low": 21, "set announce.critical": 21, "advert": 21, "advert.zerohop": 21,
+           "time": 21,   # `time <epoch>` over MQTT (over the mesh from lou-20: denylist.MESH_CLOCK_STEP)
+           "get cutoff": 21, "set cutoff": 21, "get watchdog": 21, "set watchdog": 21,
+           "get advert.spread": 21, "set advert.spread": 21, "get advert.limit": 21, "set advert.limit": 21,
+           "get clock.mesh": 21, "set clock.mesh": 21, "get retx": 21, "set retx": 21, "filter": 21}
 
 # The first revision that opens a v2 envelope.
 V2_FROM = 13

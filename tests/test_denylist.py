@@ -42,7 +42,7 @@ def test_each_denied_group_is_refused_with_a_reason():
         "set extra.sf 1": "radio", "set dutycycle 10": "radio", "tempradio 869 62.5 8 8": "radio",
         "alert test": "transmission",
         "set advert.interval 1": "airtime", "set flood.advert.interval 1": "airtime",
-        "time 1900000000": "clock", "log": "serial", "stats-core": "serial", "stats-radio-diag": "serial",
+        "time 12": "clock", "time 1900000000 x": "clock", "log": "serial", "stats-core": "serial", "stats-radio-diag": "serial",
     }
     for command, word in cases.items():
         why = denylist.refusal(command)

@@ -46,14 +46,16 @@ def test_k_fwd_is_rfc_5869_by_hand():
 
 
 def test_design_note_v1_v2_v4_v5():
+    """V1 is the design note's; V2, V4 and V5 as a lou-21 node makes them (L21-E8: a reply without a
+    real node's name, a set clock, alive flag bit 0 clear), so they no longer match its §8."""
     assert V["commands"][0]["payload"].startswith("QwAgISIjJCUmJygpKivEgvFkiDRSSgwfqFm9uQbYJax8")
     assert V["commands"][0]["payload"].endswith("Tcb8vL0naB5gSHI")
     assert V["commands"][0]["signature"].startswith("F69C9A621ECB8771")
-    assert V["results"][0]["payload"].endswith("Koiqm3GSxqvtlv6jGTl")
-    assert V["mesh_responses"][0]["response"] == ("00F1536552505152535455565758595A5B26ABE43386991ADD1102608FDA5CA2"
-                                                  "C735EAB61A9A8598DC19BEA6")
+    assert V["results"][0]["payload"].endswith("sZni0R2ipGwuxgBilj2")
+    assert V["mesh_responses"][0]["response"] == ("00F1536552505152535455565758595A5B26ABE43386B30F641D02609C0902CF"
+                                                  "1D5C2B880A3641E37E296641")
     assert V["alive"][0]["payload"].startswith("QUBBQkNERUZHSElKS81vKOiz45K4P6rnGzXELRcN")
-    assert V["alive"][0]["payload"].endswith("PC5tKj4E")
+    assert V["alive"][0]["payload"].endswith("0I9pqn9a")
 
 
 def test_mesh_request_is_the_aead_ciphertext_without_its_tag():
@@ -170,8 +172,8 @@ def test_forward_f1_and_f2_are_the_design_notes():
     assert (f1["counter"], f1["expiry"], f1["route"], f1["path_len"]) == (9, 1795000000, 0, 0)
     assert f1["rid"] == bytes(range(16)).hex().upper() and f1["nonce"] == bytes(range(0x60, 0x6C)).hex().upper()
     assert f1["target"] == TARGET != NODE
-    assert f1["body"] == V["mesh_requests"][2]["app_sends"] and f1["body"][:4] == "C202"
-    assert (f2["route"], f2["path_len"], f2["body_len"]) == (1, 0, 81) and f2["body"][:2] == "C1"
+    assert f1["body"][:4] == "C202" and f1["body"] != V["mesh_requests"][2]["app_sends"]   # sealed for the target
+    assert (f2["route"], f2["path_len"], f2["body_len"]) == (1, 0, 132) and f2["body"][:4] == "C200"
     assert len(f2["path_field"]) == 6 and f2["path"] == ""
 
 
@@ -225,13 +227,15 @@ def test_forward_not_built(kwargs):
                           path=a["path"])
 
 
-def test_forward_takes_a_path_and_both_bodies():
+def test_forward_takes_a_path_and_only_a_0xc2_body():
     path = bytes(range(57))
     got = mcc3.open_forward(NODE_SEED, CMD_KEY, mcc3.seal_forward(K, NODE, 9, 1, bytes(16), TARGET, 0, BODY_C2,
                                                                   path_len=57, path=path))
     assert got["path"] == path and got["path_len"] == 57
-    two = mcc3.seal_forward(K, NODE, 9, 1, bytes(16), TARGET, 0, b"\xC1" + bytes(73), path_len=0x41, path=b"\xAA\xBB")
+    two = mcc3.seal_forward(K, NODE, 9, 1, bytes(16), TARGET, 0, BODY_C2, path_len=0x41, path=b"\xAA\xBB")
     assert mcc3.open_forward(NODE_SEED, CMD_KEY, two)["path"] == b"\xAA\xBB"
+    with pytest.raises(mcc3.Mcc3Error):                  # lou-21: a 0xC1 body is a relay's bad-body
+        mcc3.seal_forward(K, NODE, 9, 1, bytes(16), TARGET, 0, b"\xC1" + bytes(73))
     assert mcc3.path_bytes(0x80 | 19, 57) == 57 and mcc3.path_bytes(0x80 | 20, 57) is None
 
 

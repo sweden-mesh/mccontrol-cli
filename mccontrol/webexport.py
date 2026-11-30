@@ -80,7 +80,8 @@ def data():
                 "allowance_with_value": list(denylist.MESH_ALLOWANCE_WITH_VALUE),
                 "allowance_exact": list(denylist.MESH_ALLOWANCE_EXACT),
                 "clock_step_pattern": "^" + denylist.MESH_CLOCK_STEP.pattern + "$",
-                "clock_step_rule": "a command that matches clock_step_pattern whole (as typed, not squashed) travels the mesh road, on a mesh-only node too: lou-20 and later step a clock that is behind to it, when the time is at or before the command's expiry by an hour at most",
+                "clock_step_floor": denylist.CLOCK_STEP_FLOOR,
+                "clock_step_rule": "a command that matches clock_step_pattern whole (as typed, not squashed) with a time of at least clock_step_floor travels the mesh road, on a mesh-only node too: lou-20 and later step a clock that is behind to it, when the time is at or before the command's expiry by an hour at most; from lou-21 it travels over MQTT too and sets the clock either way",
                 "needs_uplink": list(denylist.NEEDS_UPLINK),
                 "needs_uplink_slot_prefix": denylist.NEEDS_UPLINK_SLOT_PREFIX,
                 "mesh_only_why": "denied: " + denylist.MESH_ONLY_WHY,
@@ -368,6 +369,8 @@ MESH_CONSTANTS = {
     "subtype": mesh.SUBTYPE, "cmd_send_anon_req": mesh.CMD_SEND_ANON_REQ,
     "max_command": mesh.MAX_COMMAND, "head": mesh.HEAD, "response_head": mesh.RESPONSE_HEAD,
     "mesh_only_region": mesh.MESH_ONLY_REGION, "clock_set_from": mesh.CLOCK_SET_FROM,
+    "road": "the lou-19 mesh road (sub-type 0xC1), which lou-20 also takes and lou-21 refuses; "
+            "the 0xC2 road of lou-20 and later is in vectors/mcc3-vectors.json (constants, mesh_requests)",
 }
 MESH_LAYOUT = {
     "request": "subtype(1) | counter(4 LE) | expiry(4 LE) | raw Ed25519 signature(64) | command UTF-8; "
@@ -562,9 +565,8 @@ MCC3_EXPIRY = 1795000000
 MCC3_FORWARD = {
     "size": mcc3.FORWARD_SIZE, "result_size": mcc3.FORWARD_RESULT_SIZE,
     "path": mcc3.FORWARD_PATH, "body": mcc3.FORWARD_BODY, "min_body": mcc3.FORWARD_MIN_BODY,
-    "body_subtypes": [mcc3.MESH_V1_SUBTYPE, mcc3.MESH_SUBTYPE],
-    # A lou-20 relay forwards both; from lou-21 a relay answers `bad-body` to the first (0xC1).
-    "body_subtypes_from": {"lou-21": [mcc3.MESH_SUBTYPE]},
+    # A lou-20 relay also forwarded a 0xC1 request; from lou-21 it answers that `bad-body`.
+    "body_subtypes": [mcc3.MESH_SUBTYPE],
     "result_plaintext": mcc3.FORWARD_RESULT_PLAIN, "result_path": mcc3.FORWARD_RESULT_PATH,
     "max_response": mcc3.FORWARD_MAX_RESPONSE,
     "routes": {name: number for number, name in enumerate(mcc3.ROUTES)},
@@ -696,7 +698,7 @@ def mcc3_vectors():
                 "reply": reply, "reply_opened": opened["reply"], "nonce": _nonce(nonce_first).hex().upper(),
                 "topic": mcc3.reply_topic(MCC3_RID), "bytes": len(mcc3.unb64(payload)), "payload": payload}
 
-    results = [result("V2 to V1", 7, 0, 1795000005, "get name", "> SE-JKG-LOUTEST", 0x30),
+    results = [result("V2 to V1", 7, 0, 1795000005, "get name", "> Node-1", 0x30),
                result("a refusal after authentication: replay", 7, 9, 1795000006, "get name", "", 0x31),
                result("a long reply, cut to fit the second pad", 11, 0, 1795000007, "get neighbors",
                       "n" * 600, 0x32)]
@@ -714,20 +716,24 @@ def mcc3_vectors():
                 "plaintext": plain.hex().upper(), "request": req.hex().upper(), "app_sends": req[4:].hex().upper()}
 
     mesh_requests = [mesh_req("V3 set wifi.ssid", 7, "set wifi.ssid HomeNet", 0x6553F100),
-                     mesh_req("the longest: 57 bytes", 8, "set mqtt.cmd on " + "h" * 41, 0x6553F101),
+                     mesh_req("the longest: 57 bytes", 8, "set cmd on " + "h" * 46, 0x6553F101),
                      mesh_req("V3z: V3 asking for a zero-hop answer", 7, "set wifi.ssid HomeNet", 0x6553F100,
                               flags=mcc3.FLAG_ZERO_HOP)]
     v3 = bytes.fromhex(mesh_requests[0]["request"])
     v3z = bytes.fromhex(mesh_requests[2]["request"])
 
-    resp = mcc3.seal_mesh_response(k, 0x6553F100, 7, 0, 1715770351, "OK", nonce=_nonce(0x50))
+    resp = mcc3.seal_mesh_response(k, 0x6553F100, 7, 0, 1795000005, "OK", nonce=_nonce(0x50))
     mesh_responses = [{"name": "V4 to V3", "companion_tag": 0x6553F100, "counter": 7, "code": 0,
-                       "clock": 1715770351, "reply": "OK", "nonce": _nonce(0x50).hex().upper(),
+                       "clock": 1795000005, "reply": "OK", "nonce": _nonce(0x50).hex().upper(),
                        "response": resp.hex().upper()}]
 
     # Forwards: the node of these vectors is the relay, the second node the target. The relay
-    # never opens the body, so F1 carries V3z as it stands.
+    # never opens the body: each carries a 0xC2 request sealed for the target, as the app makes it.
     target = pub["other_node"]
+    f1_body = mcc3.seal_mesh_request(s["command"], target, 7, MCC3_EXPIRY, "set wifi.ssid HomeNet",
+                                     companion_tag=0x6553F100, keys=k_other_node, flags=mcc3.FLAG_ZERO_HOP)[4:]
+    f2_body = mcc3.seal_mesh_request(s["command"], target, 10, MCC3_EXPIRY, "get name",
+                                     companion_tag=0x6553F102, keys=k_other_node)[4:]
     v1_body = mesh.request(s["command"], mesh.topic(None, target, mesh_only=True), 7, MCC3_EXPIRY, "get name")
 
     def forward(name, counter, route, body, nonce_first, path_len=0, path=b"", path_field=None):
@@ -745,11 +751,10 @@ def mcc3_vectors():
                 "opened": {**opened, "rid": opened["rid"].hex().upper(), "path": opened["path"].hex().upper(),
                            "body": opened["body"].hex().upper()}}
 
-    forwards = [forward("F1 direct, no hops, a 0xC2 request with the zero-hop flag", 9, mcc3.ROUTE_DIRECT,
-                        v3z[4:], 0x60),
-                forward("F2 flood in the region home, a 0xC1 request of 81 bytes; path length 0, so the three "
-                        "bytes in the path field are not a path (a lou-20 relay sends it; from lou-21 a relay "
-                        "opens it and answers bad-body)", 10, mcc3.ROUTE_FLOOD, v1_body, 0x61,
+    forwards = [forward("F1 direct, no hops, the target's 0xC2 request with the zero-hop flag", 9,
+                        mcc3.ROUTE_DIRECT, f1_body, 0x60),
+                forward("F2 flood in the region home, the target's 0xC2 request; path length 0, so the three "
+                        "bytes in the path field are not a path", 10, mcc3.ROUTE_FLOOD, f2_body, 0x61,
                         path_field=bytes.fromhex("A1B2C3"))]
 
     def forward_result(name, counter, status, clock, sent, snr, path_len, path, response, nonce_first):
@@ -778,13 +783,13 @@ def mcc3_vectors():
         return {"name": label, "fields": fields, "nonce": _nonce(nonce_first).hex().upper(),
                 "topic": mcc3.alive_topic(node), "opened": mcc3.open_alive(k, payload), "payload": payload}
 
-    base = dict(boot=3, sequence=1, uptime=3600, clock=1795000000, last_counter=7, interval=900, flags=0x0B,
-                mesh=2, fingerprint=cmd_key[:8], via=0, version="lou-20", region="se-jkp", name="SE-JKG-LOUTEST")
+    base = dict(boot=3, sequence=1, uptime=3600, clock=1795000000, last_counter=7, interval=900, flags=0x0A,
+                mesh=2, fingerprint=cmd_key[:8], via=0, version="lou-20", region="se-jkp", name="Node-1")
     alives = [alive("V5", 0x40, **base),
               alive("no region, clock unset, every field at its longest", 0x41,
                     **{**base, "clock": 0, "flags": 0x06, "mesh": 0, "via": 1, "region": "",
                        "version": "v" * 40, "name": "SE-JKG-" + "Ö" * 20}),
-              alive("relaying on: flags bit 4", 0x42, **{**base, "sequence": 2, "flags": 0x1B}),
+              alive("relaying on: flags bit 4", 0x42, **{**base, "sequence": 2, "flags": 0x1A}),
               alive("battery 3920 mV: byte 31 is 71 (lou-21)", 0x43, **{**base, "sequence": 3, "version": "lou-21", "battery_mv": 3920})]
 
     # Refusals: what each side gets back when it opens these. "node" opens with its seed and the
