@@ -62,8 +62,8 @@ def target_line(devices):
         return None, "The devices span more than one region; a send is to one region."
     if len(devices) == 1:
         d = devices[0]
-        return f"{d.get('name') or d['node']}  ({d['node']}, {d.get('region') or '?'})", None
-    return f"{len(devices)} tagged devices in {devices[0].get('region') or '?'}", None
+        return f"{d.get('name') or d['node']}  ({d['node']}{', ' + d['region'] if d.get('region') else ''})", None
+    return f"{len(devices)} tagged devices" + (f" in {devices[0]['region']}" if devices[0].get('region') else ''), None
 
 
 def command_label(c):

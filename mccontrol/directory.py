@@ -200,7 +200,7 @@ def cells(device, now=None):
     seen = max((x for x in (fleet.get("seen"), heard_at) if x), key=lambda x: _when(x) or datetime.datetime.min,
                default=None)
     return {
-        "reg": (device.get("region") or "?")[:4].ljust(4),
+        "reg": (device.get("region") or "-")[:4].ljust(4),
         "sent": relative(device.get("last_sent"), now)[:7].ljust(7),
         "batt": (f"{newest['mv'] / 1000:.2f}" if newest else "")[:5].ljust(5),
         "seen": (relative(seen, now) if fleet or heard_at else "")[:5].ljust(5),
