@@ -158,6 +158,15 @@ class FakeCompanion:
         counter = int.from_bytes(self.sent[-1][1][1:5], "little")
         return mesh.response(self.clock, counter, *self.answer)
 
+    async def login(self, key_hex, password):
+        self.logins = getattr(self, "logins", 0) + 1
+        return {"result": getattr(self, "login_result", "admin"), "flood": True, "timeout": 0}
+
+    async def cli(self, key_hex, text):
+        self.cli_sent = getattr(self, "cli_sent", []) + [text]
+        replies = getattr(self, "cli_replies", {})
+        return {"reply": replies.get(text, "OK"), "others": []}
+
     async def close(self):
         self.closed = True
 

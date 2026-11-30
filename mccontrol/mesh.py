@@ -158,7 +158,8 @@ def parse_spec(spec):
 
 class Companion:
     """meshcore_py over the operator's companion. Every method is a coroutine; tests stand in
-    a fake with the same five (`open`, `contact`, `add_contact`, `send`, `response`, `close`)."""
+    a fake with the same methods (`open`, `contact`, `add_contact`, `send`, `response`, `login`,
+    `cli`, `close`)."""
 
     def __init__(self, spec):
         self.kind, self.args = parse_spec(spec)
@@ -211,9 +212,114 @@ class Companion:
             await asyncio.sleep(0.1)
         return self.answers.pop(tag_hex, None)
 
+    async def login(self, key_hex, password):
+        """An admin login to the node (W-45b): the companion's CMD_SEND_LOGIN (0x1a) with the node's
+        whole key and the password, sent once. The answer is matched on the node's key prefix,
+        success or failure alike (meshcore's send_login_sync waits for success only and matches no
+        node). Returns {result: admin|guest|failed|silent, flood, timeout}. The password is never
+        logged: meshcore's connection layers log raw frames at DEBUG, so its logger is held at INFO
+        or above while the frame goes out."""
+        e_ = self._events
+        prefix = key_hex[:12].lower()
+        got = {}
+
+        def heard(event):
+            if event.payload.get("pubkey_prefix") != prefix or "result" in got:
+                return
+            if event.type == e_.LOGIN_SUCCESS:
+                got["result"] = "admin" if event.payload.get("is_admin") else "guest"
+            else:
+                got["result"] = "failed"
+
+        subs = [self.mc.subscribe(e_.LOGIN_SUCCESS, heard), self.mc.subscribe(e_.LOGIN_FAILED, heard)]
+        try:
+            with quiet_meshcore():
+                res = await self.mc.commands.send(LOGIN + bytes.fromhex(key_hex) + password.encode("utf-8"),
+                                                  [e_.MSG_SENT, e_.ERROR])
+            if res is None or res.type == e_.ERROR:
+                raise MeshError("the companion refused the login")
+            timeout = res.payload.get("suggested_timeout", 0) / 1000.0
+            end = time.monotonic() + max(MIN_WAIT_SECS, timeout * 1.25)
+            while "result" not in got and time.monotonic() < end:
+                await asyncio.sleep(0.1)
+            return {"result": got.get("result", "silent"), "flood": res.payload.get("type") == 1,
+                    "timeout": timeout}
+        finally:
+            for s in subs:
+                self.mc.unsubscribe(s)
+
+    async def cli(self, key_hex, text):
+        """One console command to a node we are logged in to, as the MeshCore app sends it (a text
+        message of type CLI_DATA). The answer is the node's next CLI_DATA message; everything else
+        the companion hands over while we wait is returned in `others`, never dropped.
+        Returns {reply: str or None, others: [message payloads]}."""
+        e_ = self._events
+        prefix = key_hex[:12].lower()
+        got, others = {}, []
+
+        def heard(event):
+            p = dict(event.payload)
+            if "reply" not in got and p.get("pubkey_prefix") == prefix and p.get("txt_type") == TXT_CLI_DATA:
+                got["reply"] = p.get("text", "")
+            else:
+                others.append(p)
+
+        waiting = asyncio.Event()
+        subs = [self.mc.subscribe(e_.CONTACT_MSG_RECV, heard), self.mc.subscribe(e_.CHANNEL_MSG_RECV, heard),
+                self.mc.subscribe(e_.MESSAGES_WAITING, lambda _e: waiting.set())]
+        try:
+            res = await self.mc.commands.send_cmd({"public_key": key_hex.lower(), "type": 2}, text)
+            if res is None or res.type == e_.ERROR:
+                raise MeshError(f"the companion refused the command: {getattr(res, 'payload', None)}")
+            timeout = res.payload.get("suggested_timeout", 0) / 1000.0
+            end = time.monotonic() + max(MIN_WAIT_SECS, timeout * 1.25)
+            next_fetch = time.monotonic() + FETCH_EVERY_SECS
+            while "reply" not in got and time.monotonic() < end:
+                if waiting.is_set() or time.monotonic() >= next_fetch:
+                    waiting.clear()
+                    next_fetch = time.monotonic() + FETCH_EVERY_SECS
+                    await self._drain()
+                await asyncio.sleep(0.1)
+            return {"reply": got.get("reply"), "others": others}
+        finally:
+            for s in subs:
+                self.mc.unsubscribe(s)
+
+    async def _drain(self):
+        """Fetch the companion's queued messages; each arrives through the subscriptions."""
+        e_ = self._events
+        for _ in range(MAX_FETCH):
+            res = await self.mc.commands.get_msg()
+            if res is None or res.type in (e_.NO_MORE_MSGS, e_.ERROR):
+                return
+
     async def close(self):
         if self.mc is not None:
             await self.mc.disconnect()
+
+
+LOGIN = b"\x1a"             # CMD_SEND_LOGIN
+TXT_CLI_DATA = 1
+MIN_WAIT_SECS = 8.0
+FETCH_EVERY_SECS = 4.0
+MAX_FETCH = 64
+
+
+class quiet_meshcore:
+    """Hold the `meshcore` logger at INFO or above: its tcp and serial layers log each raw frame at
+    DEBUG, and a login frame carries the password."""
+
+    def __enter__(self):
+        import logging
+        self.log = logging.getLogger("meshcore")
+        self.level = self.log.level
+        if self.log.getEffectiveLevel() < logging.INFO:
+            self.log.setLevel(logging.INFO)
+        return self
+
+    def __exit__(self, *exc):
+        self.log.setLevel(self.level)
+        return False
 
 
 def open_companion(spec):
