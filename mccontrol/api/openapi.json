@@ -2228,7 +2228,7 @@
      "node": {
       "type": "string",
       "description": "the first 8 hex characters of the node's public key",
-      "example": "4AC61A7F"
+      "example": "A1B2C3D4"
      },
      "region": {
       "type": "string",
@@ -2397,12 +2397,12 @@
       "type": "string",
       "nullable": true,
       "description": "the Observers that caught its announce (lou-21), in the order a relay is chosen: yours first, then the fewest hops, then the best SNR; one with no answer twice in a row last",
-      "example": "cabin-observer (yours, direct, 5 dB), 7316CA78 (2 hops, -4 dB)"
+      "example": "cabin-observer (yours, direct, 5 dB), 7A8B9C0D (2 hops, -4 dB)"
      }
     },
     "example": {
-     "name": "Gisebo",
-     "node": "4AC61A7F",
+     "name": "Meadow",
+     "node": "A1B2C3D4",
      "region": "JKG",
      "notes": "",
      "key": null,
@@ -2423,7 +2423,7 @@
       "ver": "            ",
       "result": "ok"
      },
-     "row": "Gisebo             4AC61A7F JKG  2 h ok",
+     "row": "Meadow             A1B2C3D4 JKG  2 h ok",
      "broker": "mqtt-meshcore.louie.se"
     },
     "required": [
@@ -2515,8 +2515,8 @@
      }
     },
     "example": {
-     "name": "LOUTEST",
-     "node": "F415473D",
+     "name": "MAST",
+     "node": "C0FFEE42",
      "region": "JKG",
      "notes": "the bench repeater"
     },
@@ -2547,7 +2547,7 @@
      }
     },
     "example": {
-     "name": "Gisebo",
+     "name": "Meadow",
      "region": "JKG",
      "notes": "on the water tower"
     }
@@ -2571,10 +2571,10 @@
     },
     "description": "A discovered node to remember; a taken name gets -2, -3 ...",
     "example": {
-     "node": "AB6B9285",
+     "node": "B1C2D3E4",
      "region": "JKG",
      "key": null,
-     "name": "SE-JKG-UGORptr"
+     "name": "SE-JKG-Hilltop"
     },
     "required": [
      "node"
@@ -2586,7 +2586,7 @@
      "forgot": {
       "type": "string",
       "description": "the first 8 hex characters of the node's public key",
-      "example": "4AC61A7F"
+      "example": "A1B2C3D4"
      }
     },
     "required": [
@@ -2701,12 +2701,12 @@
      }
     },
     "example": {
-     "node": "4AC61A7F",
+     "node": "A1B2C3D4",
      "history": [
       {
        "at": "2026-10-07 11:00:00",
        "command": "region",
-       "topic": "meshcore/JKG/4AC61A7F/cmd",
+       "topic": "meshcore/JKG/A1B2C3D4/cmd",
        "code": 0,
        "code_name": "ok",
        "reply": "> * F",
@@ -3077,7 +3077,7 @@
     },
     "example": {
      "tagged": [
-      "4AC61A7F"
+      "A1B2C3D4"
      ],
      "footer": "1 of 3 tagged"
     },
@@ -3098,8 +3098,8 @@
     },
     "example": {
      "nodes": [
-      "4AC61A7F",
-      "65C1D12C"
+      "A1B2C3D4",
+      "9E8F7A6B"
      ]
     },
     "required": [
@@ -3227,7 +3227,7 @@
     "example": {
      "name": "canary",
      "devices": [
-      "loutest"
+      "mast"
      ]
     }
    },
@@ -3620,8 +3620,8 @@
      },
      "outcomes": [
       {
-       "node": "4AC61A7F",
-       "name": "Gisebo",
+       "node": "A1B2C3D4",
+       "name": "Meadow",
        "command": "region",
        "ok": true,
        "code": 0,
@@ -3781,7 +3781,7 @@
      "set": "add-scope",
      "arg": "se-jkp",
      "devices": [
-      "loutest"
+      "mast"
      ],
      "confirm": true
     },
@@ -3853,7 +3853,7 @@
      }
     },
     "example": {
-     "device": "Gisebo",
+     "device": "Meadow",
      "range": "24h",
      "interval": "6h",
      "live": true
