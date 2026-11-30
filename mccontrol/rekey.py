@@ -24,7 +24,7 @@ import datetime
 import os
 import sys
 
-from . import actions, envelope, firmware, mcc3, mesh, plane, store as _store, transport
+from . import actions, book, envelope, firmware, mcc3, mesh, plane, store as _store, transport
 
 NEXT = "key.next.seed"
 STATE = "rekey.json"
@@ -177,12 +177,17 @@ def finish(store, leave_behind=False):
                          f"(they then answer only the replaced key, kept in the store's folder)")
     if not any(s == NEW for _d, s in status(store)) and not leave_behind:
         raise RekeyError("no node has taken the next key; nothing to finish (python -m mccontrol.rekey abort forgets it)")
+    carried = actions.book_local(store)             # the node book, written under the new key's ID next
+    old = store.book_state()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     kept = store.root / f"key.replaced-{stamp}.seed"
     os.replace(store.key_path, kept)
     os.replace(store.root / NEXT, store.key_path)
     os.chmod(kept, 0o600)
     (store.root / STATE).unlink(missing_ok=True)
+    state = store.book_state()                      # the old key's book is left to expire on the server
+    state.update(doc=book.merge(state["doc"], carried), on=old["on"], notice_shown=old["notice_shown"], dirty=True)
+    store.save_book_state(state)
     for d in store.devices():                       # the alive kept here was sealed to the replaced key
         if d.get("alive"):
             store.update_device(d["node"], alive=None)
@@ -262,6 +267,13 @@ def main(argv=None):
             print(f"the replaced key is kept at {kept}")
             if left:
                 print("still on the replaced key: " + ", ".join(name(d) for d in left))
+            if store.book_on():
+                try:
+                    said = actions.book_sync(store)["state"]
+                    print("your node book is written under the new key" if said in ("written", "unchanged") else
+                          "your node book is written under the new key on the next sync")
+                except (transport.BrokerError, OSError):
+                    print("your node book is written under the new key on the next sync (the server was not reached)")
             print("register it with the command server if you use the old scheme too: mccontrol register")
             return 0
         abort(store)
