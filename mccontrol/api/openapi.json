@@ -1501,6 +1501,44 @@
     }
    }
   },
+  "/jobs/firstkey": {
+   "post": {
+    "operationId": "start_firstkey",
+    "summary": "A node's first command key over an admin login through your companion (serial, Bluetooth or 127.0.0.1 only)",
+    "description": "Logs in to the node as its admin, then set cmd.pubkey <your key>, set cmd on, and on an Observer image a reboot when `reboot` is true. Each step once, stopping at the first refusal. The password is taken out of the body at once and is in no record, result, log or error. At most 3 logins per node in 10 minutes.",
+    "responses": {
+     "202": {
+      "description": "Accepted: the job is running",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FirstKeyJob"
+       }
+      }
+     }
+    },
+    "x-result-schema": {
+     "$ref": "#/components/schemas/FirstKeyResult"
+    }
+   }
+  },
   "/jobs/run-set": {
    "post": {
     "operationId": "start_run_set",
@@ -3552,7 +3590,8 @@
        "refresh-fleet",
        "statistics",
        "test",
-       "register"
+       "register",
+       "firstkey"
       ]
      },
      "status": {
@@ -4421,6 +4460,99 @@
      },
      "ciphertext": {
       "type": "string"
+     }
+    }
+   },
+   "FirstKeyJob": {
+    "type": "object",
+    "required": [
+     "device",
+     "password"
+    ],
+    "properties": {
+     "device": {
+      "type": "string",
+      "description": "a device you have (with its whole key), or the node's 64-hex public key",
+      "example": "Meadow"
+     },
+     "password": {
+      "type": "string",
+      "description": "the node's admin password, at most 15 bytes; sent once, kept nowhere",
+      "writeOnly": true
+     },
+     "reboot": {
+      "type": "boolean",
+      "default": false,
+      "description": "reboot when the node says the plane starts at its next restart"
+     },
+     "name": {
+      "type": "string",
+      "description": "the name to remember a new node by"
+     }
+    }
+   },
+   "FirstKeyResult": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "need_reboot": {
+      "type": "boolean"
+     },
+     "rebooted": {
+      "type": "boolean"
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "step": {
+         "type": "string",
+         "enum": [
+          "login",
+          "set cmd.pubkey",
+          "set cmd on",
+          "reboot"
+         ]
+        },
+        "result": {
+         "type": "string",
+         "enum": [
+          "admin",
+          "guest",
+          "failed",
+          "silent"
+         ]
+        },
+        "left": {
+         "type": "integer"
+        },
+        "reply": {
+         "type": "string",
+         "nullable": true
+        },
+        "ok": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string",
+         "nullable": true
+        },
+        "explain": {
+         "type": "string",
+         "nullable": true
+        }
+       }
+      }
+     },
+     "others": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "other messages the companion handed over meanwhile"
      }
     }
    }

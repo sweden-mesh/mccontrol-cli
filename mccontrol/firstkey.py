@@ -160,3 +160,43 @@ class FirstKey:
             raise FirstKeyError("order", "set the key first")
         out = await self.companion.cli(self.node, "reboot")
         return {"others": out["others"]}
+
+
+async def run(store, companion, spec, node_key_hex, password, reboot=False, name=""):
+    """The whole flow, each step once, stopping at the first refusal; then the node is remembered
+    and the history says what was done (never the password). `reboot`: the owner's answer, asked
+    before anything is sent, to rebooting when the node says the plane starts at the next restart.
+    Returns {ok, need_reboot, rebooted, steps: [...], others: [...]}."""
+    owner = store.public_key()
+    steps, others = [], []
+    result = {"ok": False, "need_reboot": False, "rebooted": False, "steps": steps, "others": others}
+    await companion.open()
+    try:
+        job = FirstKey(store, companion, spec, owner, node_key_hex)
+        login = await job.login(password)
+        steps.append({"step": "login", "result": login["result"], "left": login["left"]})
+        if login["result"] != "admin":
+            return result
+        out = None
+        for step, call in (("set cmd.pubkey", job.set_key), ("set cmd on", job.plane_on)):
+            out = await call()
+            others.extend(out["others"])
+            steps.append({"step": step, "reply": out["reply"], "ok": out["ok"], "reason": out["reason"],
+                          "explain": EXPLAIN.get(out["reason"]) if out["reason"] else None})
+            if not out["ok"]:
+                return result
+        result.update(ok=True, need_reboot=out["need_reboot"])
+        if out["need_reboot"] and reboot:
+            others.extend((await job.reboot())["others"])
+            steps.append({"step": "reboot"})
+            result["rebooted"] = True
+    finally:
+        await companion.close()
+    node8 = job.node[:8]
+    if store.device(node8) is None:
+        store.add_device(name or node8, node8, "", key=job.node)
+    if not result["need_reboot"]:           # a plain OK: no Observer image, so no Wi-Fi road
+        store.update_device(node8, mesh_only=True)
+    store.record(node8, "first key set, via admin", f"mesh/{node8}", None,
+                 note=f"key {owner[:8].upper()}...{owner[-4:].upper()}", road="mesh")
+    return result

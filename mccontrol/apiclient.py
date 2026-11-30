@@ -212,6 +212,9 @@ class Client:
     def _start(self, verb, **body):
         return self.call("POST", f"/jobs/{verb}", body={k: v for k, v in body.items() if v is not None})
 
+    def start_firstkey(self, device, password, reboot=False, name=None):
+        return self._start("firstkey", device=device, password=password, reboot=reboot, name=name)
+
     def start_send(self, command, devices=None, tagged=None, region=None, dry_run=None, confirm=None, wait_secs=None,
                    group=None, via=None, county=None, relay=None, route=None, path=None):
         return self._start("send", command=command, devices=devices, tagged=tagged, region=region, group=group,

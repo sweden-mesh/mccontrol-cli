@@ -29,6 +29,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import sys
 
 from .apiclient import ApiError, Client
@@ -150,6 +151,10 @@ def build_parser():
                    help="only for lou-19 and older: the IATA code, e.g. JKG; several with commas, or '*'")
     d.add_argument("--add", action="store_true", help="remember every node not yet in your list")
     d.add_argument("--wait-secs", type=float, default=None, help="how long to listen for answers")
+    fk = sub.add_parser("firstkey", help="give a node its first command key over an admin login, through your companion")
+    fk.add_argument("device", help="a device you have, or the node's whole 64-hex public key")
+    fk.add_argument("--name", default="", help="the name to remember a new node by")
+    fk.add_argument("--yes", action="store_true", help="skip the airtime question (the reboot is still asked)")
     hp = sub.add_parser("help", help="the help topics as text")
     hp.add_argument("topic", nargs="?", default="index")
     h = sub.add_parser("history", help="what was sent to a device and what came back")
@@ -702,10 +707,58 @@ def _history(api, args):
     return 0
 
 
+def _ask(question):
+    print(f"{question} [y/N] ", end="", flush=True)
+    return input().strip().lower() == "y"
+
+
+def _firstkey(api, args):
+    """W-45b: log in to a keyless node as its admin through your companion and give it your key:
+    set cmd.pubkey, set cmd on, and (on an Observer image) a reboot. Each step once, in order,
+    stopping at the first refusal. The password is read here and goes only to the local API."""
+    import getpass
+    label = args.device if not re.fullmatch(r"[0-9A-Fa-f]{64}", args.device) else args.device[:8].upper()
+    print(f"First key for {label}: an admin login, then set cmd.pubkey, set cmd on.")
+    print("Each is one message over LoRa, about 7 s of airtime per hop; the password is sent once and never kept.")
+    if not args.yes and not _ask("Go on?"):
+        print("nothing sent")
+        return 2
+    reboot = _ask("If the node says to reboot to apply it (an Observer image), reboot it then?")
+    password = getpass.getpass("admin password of the node: ")
+    try:
+        job = _job(api, api.start_firstkey(args.device, password, reboot=reboot, name=args.name or None))
+    finally:
+        password = None
+    if job is None:
+        return 130
+    r = job["result"]
+    why = {"guest": "logged in as a guest, not the admin: that is the guest password",
+           "failed": "the node refused the password",
+           "silent": "no answer: the node did not hear it, or the password was wrong (both are silence)"}
+    for s in r["steps"]:
+        if s["step"] == "login":
+            print("login: admin" if s["result"] == "admin" else
+                  f"login: {why[s['result']]}; {s['left']} login(s) left in the next 10 minutes")
+        elif s["step"] == "reboot":
+            print("reboot sent (it answers nothing)")
+        else:
+            print(f"{s['step']}: {s['reply'] or '(no answer)'}")
+            if s.get("explain"):
+                print(f"  {s['explain']}")
+    if r["ok"] and r["need_reboot"] and not r["rebooted"]:
+        print("not rebooted: the command plane starts at the node's next restart")
+    if r["others"]:
+        print("also fetched from your companion:")
+        for m in r["others"]:
+            print(f"  {m.get('pubkey_prefix', m.get('channel_idx', ''))}  {m.get('text', '')}")
+    return 0 if r["ok"] else 1
+
+
 COMMANDS = {"keygen": _keygen, "key": _key, "config": _config, "add": _add, "devices": _devices,
             "remove": _remove, "send": _send, "groups": _groups, "group": _group, "regions": _regions, "history": _history,
             "discover": _discover, "test": _test, "help": _help, "alt": _alt, "shortcuts": _shortcuts,
-            "run": _run, "sets": _sets, "stats": _stats, "register": _register, "fleet": _fleet, "refresh": _refresh, "commands": _commands, "reads": _reads}
+            "run": _run, "sets": _sets, "stats": _stats, "register": _register, "fleet": _fleet, "refresh": _refresh, "commands": _commands, "reads": _reads,
+            "firstkey": _firstkey}
 
 if __name__ == "__main__":
     sys.exit(main())
