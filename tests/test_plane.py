@@ -24,7 +24,7 @@ STRANGER = envelope.public_key_hex(STRANGER_SEED)
 def alive(node_seed=NODE_SEED, owner_seed=OWNER_SEED, **over):
     fields = {"boot": 3, "sequence": 1, "uptime": 3600, "clock": 1795000000, "last_counter": 7, "interval": 900,
               "flags": 0x0B, "mesh": 2, "fingerprint": envelope.public_key_hex(owner_seed)[:8], "via": 0,
-              "version": "lou-20", "region": "se-jkp", "name": "SE-JKG-LOUTEST"}
+              "version": "lou-20", "region": "se-jkp", "name": "SE-JKG-MAST"}
     fields.update(over)
     return mcc3.seal_alive(mcc3.node_keys(node_seed, envelope.public_key_hex(owner_seed)), fields)
 
@@ -34,7 +34,7 @@ class FakeBroker:
     behind `mcc/cmd/<NODE>` that opens the command as the firmware does and answers sealed."""
 
     retained = {}
-    answer = (0, "> SE-JKG-LOUTEST")
+    answer = (0, "> SE-JKG-MAST")
     logins, published, subscribed, tls = [], [], [], []
     silent = False
 
@@ -83,7 +83,7 @@ class FakeBroker:
 def broker(monkeypatch):
     for name in ("logins", "published", "subscribed", "tls"):
         setattr(FakeBroker, name, [])
-    FakeBroker.retained, FakeBroker.silent, FakeBroker.answer = {}, False, (0, "> SE-JKG-LOUTEST")
+    FakeBroker.retained, FakeBroker.silent, FakeBroker.answer = {}, False, (0, "> SE-JKG-MAST")
     monkeypatch.setattr(transport, "_client", FakeBroker)
     monkeypatch.setattr(transport, "_wait", lambda total, done, answered, progress: None)
     monkeypatch.setattr(beacon, "stats", lambda *a, **k: (_ for _ in ()).throw(beacon.BeaconError("none")))
@@ -107,9 +107,9 @@ def test_discovery_opens_only_our_alive_and_shows_the_node_wherever_it_is(store,
                        mcc3.alive_topic(STRANGER): alive(STRANGER_SEED, OTHER_SEED, name="theirs")}
     found = actions.discover_alive(store, add=True)
     assert [(e["key"], e["name"], e["version"], e["state"], e["added"]) for e in found] == [
-        (NODE, "SE-JKG-LOUTEST", "lou-20", "online", True)]
+        (NODE, "SE-JKG-MAST", "lou-20", "online", True)]
     d = store.device(NODE[:8])
-    assert d["region"] == "" and d["key"] == NODE and d["name"] == "SE-JKG-LOUTEST"
+    assert d["region"] == "" and d["key"] == NODE and d["name"] == "SE-JKG-MAST"
     assert d["alive"]["region"] == "se-jkp" and d["alive"]["old_scheme"] is True       # a fact of the node
     assert actions.scheme(d) == "mcc3"
     # read only: subscribed to the alive filter and the shared node store, published nothing; a throwaway
@@ -175,8 +175,8 @@ def test_a_command_goes_sealed_to_the_nodes_own_topic_and_its_result_opens(store
     assert topic == f"mcc/cmd/{NODE}" and [t for t, _p in broker.published] == [topic]
     assert len(payload) in (243, 371)
     r = answers[NODE[:8]]
-    assert (r.ok, r.reply, r.verified, r.counter) == (True, "> SE-JKG-LOUTEST", True, 2_000_000_001)
-    assert lines == ["Bench        > SE-JKG-LOUTEST [signed]"]
+    assert (r.ok, r.reply, r.verified, r.counter) == (True, "> SE-JKG-MAST", True, 2_000_000_001)
+    assert lines == ["Bench        > SE-JKG-MAST [signed]"]
     assert store.device("bench")["counter"] == 2_000_000_001             # stored before sending
     assert store.history(NODE[:8])[-1]["topic"] == topic and store.reads(NODE[:8])[0][0] == "get name"
     # the reply topic is the session's, subscribed exactly; the login is the throwaway one
@@ -352,15 +352,15 @@ def test_the_command_line_adds_without_a_region_discovers_and_sends(tmp_path, mo
     broker.retained = {mcc3.alive_topic(NODE): alive()}
     assert cli.main(["discover", "--add"]) == 0
     out = capsys.readouterr().out
-    assert "4FD099CC  SE-JKG-LOUTEST" in out and "online" in out and "added" in out
+    assert "4FD099CC  SE-JKG-MAST" in out and "online" in out and "added" in out
     assert "se-jkp" not in out                                            # no region shown
     assert cli.main(["add", "Far", STRANGER]) == 0
     assert capsys.readouterr().out.strip() == f"added Far ({STRANGER[:8]})"
     assert cli.main(["devices"]) == 0
     rows = capsys.readouterr().out.splitlines()
-    assert all(" mcc3 " in r for r in rows if r.startswith("SE-JKG-LOUTEST"))
-    assert cli.main(["send", "SE-JKG-LOUTEST", "get", "name"]) == 0
-    assert "> SE-JKG-LOUTEST" in capsys.readouterr().out
+    assert all(" mcc3 " in r for r in rows if r.startswith("SE-JKG-MAST"))
+    assert cli.main(["send", "SE-JKG-MAST", "get", "name"]) == 0
+    assert "> SE-JKG-MAST" in capsys.readouterr().out
     monkeypatch.setattr(actions, "pause", lambda *a, **k: 0)
     assert cli.main(["send", "se-jkp", "get", "name", "--county"]) == 0
     assert [t for t, _p in broker.published] == [f"mcc/cmd/{NODE}"] * 2

@@ -32,11 +32,11 @@ def test_the_command_line_round_trip(tmp_path, monkeypatch, capsys):
     assert cli.main(["config"]) == 0
     out = capsys.readouterr().out
     assert "ui.Monolith.palette = green\n" in out and "ui.IBMi.rows = [1, 2]\n" in out and "ui_settings" not in out
-    assert cli.main(["add", "LOUTEST", NODE, "jkg", "bench"]) == 0
+    assert cli.main(["add", "MAST", NODE, "jkg", "bench"]) == 0
     assert cli.main(["devices"]) == 0
     out = capsys.readouterr().out
-    assert "LOUTEST" in out and "JKG" in out
-    assert cli.main(["send", "loutest", "region", "put", "se-jkp", "*", "--dry-run"]) == 0
+    assert "MAST" in out and "JKG" in out
+    assert cli.main(["send", "mast", "region", "put", "se-jkp", "*", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "would publish to meshcore/JKG/" + NODE + "/cmd" in out and "not sent" in out
     assert cli.main(["send", "nobody", "region", "--dry-run"]) == 1
@@ -46,19 +46,19 @@ def test_the_command_line_round_trip(tmp_path, monkeypatch, capsys):
 def test_shortcuts_list_set_and_send_from_the_command_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("MCCONTROL_HOME", str(tmp_path))
     assert cli.main(["keygen"]) == 0
-    assert cli.main(["add", "LOUTEST", NODE, "jkg", ""]) == 0
+    assert cli.main(["add", "MAST", NODE, "jkg", ""]) == 0
     capsys.readouterr()
     assert cli.main(["shortcuts"]) == 0
     out = capsys.readouterr().out
     assert "Alt+1  region" in out and "Alt+2  ver" in out and "Alt+9  -" in out
     assert cli.main(["shortcuts", "--set", "9", "get flood.max"]) == 0
     assert "Alt+9  get flood.max" in capsys.readouterr().out
-    assert cli.main(["alt", "9", "loutest", "--dry-run"]) == 0
+    assert cli.main(["alt", "9", "mast", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "get flood.max" in out and "not sent" in out
     assert cli.main(["shortcuts", "--set", "9", ""]) == 0
     capsys.readouterr()
-    assert cli.main(["alt", "9", "loutest", "--dry-run"]) == 1
+    assert cli.main(["alt", "9", "mast", "--dry-run"]) == 1
     assert "not set" in capsys.readouterr().err
     assert cli.main(["shortcuts", "--set", "10", "x"]) == 1
 
@@ -66,21 +66,21 @@ def test_shortcuts_list_set_and_send_from_the_command_line(tmp_path, monkeypatch
 def test_command_sets_from_the_command_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("MCCONTROL_HOME", str(tmp_path))
     assert cli.main(["keygen"]) == 0
-    assert cli.main(["add", "LOUTEST", NODE, "jkg", ""]) == 0
+    assert cli.main(["add", "MAST", NODE, "jkg", ""]) == 0
     capsys.readouterr()
     assert cli.main(["sets"]) == 0
     out = capsys.readouterr().out
     assert "add-scope" in out and "1. region put {arg} *" in out
-    assert cli.main(["run", "add-scope", "loutest", "--dry-run"]) == 1          # needs {arg}
+    assert cli.main(["run", "add-scope", "mast", "--dry-run"]) == 1             # needs {arg}
     assert "{arg}" in capsys.readouterr().err
-    assert cli.main(["run", "add-scope", "loutest", "se-jkp", "--dry-run"]) == 0
+    assert cli.main(["run", "add-scope", "mast", "se-jkp", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "-- 1/4: region put se-jkp *" in out and "-- 4/4: region" in out
     assert cli.main(["sets", "--set", "reads", "ver", "get name"]) == 0
     assert "reads\n  1. ver\n  2. get name" in capsys.readouterr().out
     assert cli.main(["sets", "--remove", "add-scope"]) == 0
     assert "add-scope" not in capsys.readouterr().out
-    assert cli.main(["run", "nothing", "loutest"]) == 1
+    assert cli.main(["run", "nothing", "mast"]) == 1
 
 
 def test_stats_from_the_command_line(tmp_path, monkeypatch, capsys):
@@ -139,12 +139,12 @@ def test_reads_prints_what_the_device_last_answered(tmp_path, monkeypatch, capsy
     monkeypatch.setenv("MCCONTROL_HOME", str(tmp_path))
     monkeypatch.setenv("MCCONTROL_FAKE_RESULTS", json.dumps({f"{NODE}|ver": [0, "> v1.17.1-ar-10"]}))
     assert cli.main(["keygen"]) == 0
-    assert cli.main(["add", "LOUTEST", NODE, "jkg", ""]) == 0
+    assert cli.main(["add", "MAST", NODE, "jkg", ""]) == 0
     capsys.readouterr()
-    assert cli.main(["reads", "loutest"]) == 0 and "nothing read yet" in capsys.readouterr().out
-    assert cli.main(["send", "loutest", "ver"]) == 0
+    assert cli.main(["reads", "mast"]) == 0 and "nothing read yet" in capsys.readouterr().out
+    assert cli.main(["send", "mast", "ver"]) == 0
     capsys.readouterr()
-    assert cli.main(["reads", "loutest"]) == 0
+    assert cli.main(["reads", "mast"]) == 0
     assert "ver                          > v1.17.1-ar-10" in capsys.readouterr().out
 
 

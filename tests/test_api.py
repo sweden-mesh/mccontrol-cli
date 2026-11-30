@@ -109,14 +109,14 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     listing = call(url, "GET", "/devices?sort=region&width=60")[1]
     assert [d["node"] for d in listing["devices"]] == ["C4D5E6F7", "A1B2C3D4", "9E8F7A6B"]
     assert listing["footer"] == "3 devices" and len(listing["devices"][0]["row"]) <= 59
-    assert call(url, "POST", "/devices", {"name": "LOUTEST", "node": "F415473D", "region": "jkg"})[1]["region"] == "JKG"
-    assert call(url, "POST", "/devices", {"name": "again", "node": "F415473D", "region": "JKG"})[0] == 409
+    assert call(url, "POST", "/devices", {"name": "MAST", "node": "C0FFEE42", "region": "jkg"})[1]["region"] == "JKG"
+    assert call(url, "POST", "/devices", {"name": "again", "node": "C0FFEE42", "region": "JKG"})[0] == 409
     assert call(url, "POST", "/devices/adopt", {"node": "B1C2D3E4", "region": "JKG", "name": "Meadow"})[1]["name"] == "Meadow-2"
     assert call(url, "GET", "/devices/gise")[0] == 404                          # ambiguous now
     assert call(url, "GET", "/devices/meadow")[1]["node"] == "A1B2C3D4"
-    assert call(url, "PATCH", "/devices/LOUTEST", {"notes": "bench", "region": "got"})[1]["region"] == "GOT"
-    assert call(url, "PATCH", "/devices/LOUTEST", {"name": "Far"})[0] == 409
-    assert call(url, "DELETE", "/devices/LOUTEST")[1] == {"forgot": "F415473D"}
+    assert call(url, "PATCH", "/devices/MAST", {"notes": "bench", "region": "got"})[1]["region"] == "GOT"
+    assert call(url, "PATCH", "/devices/MAST", {"name": "Far"})[0] == 409
+    assert call(url, "DELETE", "/devices/MAST")[1] == {"forgot": "C0FFEE42"}
     assert call(url, "GET", "/devices/nobody")[0] == 404
     assert call(url, "GET", "/devices/meadow/history")[1]["history"] == []
     assert call(url, "GET", "/history?limit=5")[1]["node"] is None
@@ -305,7 +305,7 @@ def test_a_region_act_is_one_command_per_node_and_a_dry_run_sends_nothing(api, m
     job = run(url, "send", {"command": "get autoreply", "region": "jkg"})
     assert job["progress"]["text"] == "2 of 2 answered"
     assert {o["node"] for o in job["outcomes"]} == {"A1B2C3D4", "9E8F7A6B"}
-    assert sorted(job["result"]["topics"]) == ["meshcore/JKG/A1B2C3D4/cmd", "meshcore/JKG/9E8F7A6B/cmd"]
+    assert sorted(job["result"]["topics"]) == ["meshcore/JKG/9E8F7A6B/cmd", "meshcore/JKG/A1B2C3D4/cmd"]
     assert store.history(None)[-1]["note"] == "2 of 2 answered"
     monkeypatch.setattr(transport, "send", lambda *a, **k: pytest.fail("sent"))
     job = run(url, "send", {"command": "region denyf *", "devices": ["meadow"], "dry_run": True})

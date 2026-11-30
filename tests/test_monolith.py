@@ -426,7 +426,7 @@ def test_esc_cancels_a_running_job_and_the_bar_says_how(tmp_path):
 ALIVE = """from mccontrol import actions
 def _alive(store, **_k):
     key = "4FD099CC" + "A" * 56
-    return [{"node": key[:8], "key": key, "name": "SE-JKG-LOUTEST", "version": "lou-20", "state": "online",
+    return [{"node": key[:8], "key": key, "name": "SE-JKG-MAST", "version": "lou-20", "state": "online",
              "known_as": None, "added": False, "alive": {"state": "online", "region": "se-jkp"}}]
 actions.discover_alive = _alive"""
 
@@ -436,7 +436,7 @@ def test_d_finds_your_nodes_from_alive_with_no_region_asked_and_adopts_them(tmp_
     assert "Find the nodes" not in text and "FOUND 1: ADOPT WHICH?" in text and "se-jkp" not in text
     assert "1 device(s) remembered" in text
     d = {d["node"]: d for d in json.loads((home / "devices.json").read_text())}["4FD099CC"]
-    assert d["name"] == "SE-JKG-LOUTEST" and d["region"] == "" and d["key"] == "4FD099CC" + "A" * 56
+    assert d["name"] == "SE-JKG-MAST" and d["region"] == "" and d["key"] == "4FD099CC" + "A" * 56
 
 
 def test_the_palette_discovers_a_region_and_adopts_what_is_new_with_its_name(tmp_path):

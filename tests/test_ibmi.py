@@ -369,14 +369,14 @@ def test_5_finds_your_nodes_from_alive_with_no_region_asked_or_shown(api, monkey
     _server, _url, store = api
     key = "4FD099CC" + "A" * 56
     monkeypatch.setattr(actions, "discover_alive", lambda _store, **_k: [
-        {"node": key[:8], "key": key, "name": "SE-JKG-LOUTEST", "version": "lou-20", "state": "online",
+        {"node": key[:8], "key": key, "name": "SE-JKG-MAST", "version": "lou-20", "state": "online",
          "known_as": None, "added": False, "alive": {"state": "online", "region": "se-jkp"}}])
     text = walk(api, [(b"5\r", 1.5), (F[6], 0.8)])
     assert "Discover Devices" not in text and "Found: 1" in text and "Found in" not in text
     assert "Reg " not in text and "se-jkp" not in text
-    assert re.search(r"4FD099CC\s+SE-JKG-LOUTEST", text) and "1 device(s) remembered." in text
+    assert re.search(r"4FD099CC\s+SE-JKG-MAST", text) and "1 device(s) remembered." in text
     d = store.device("4FD099CC")
-    assert d["name"] == "SE-JKG-LOUTEST" and d["key"] == key and d["region"] == ""
+    assert d["name"] == "SE-JKG-MAST" and d["key"] == key and d["region"] == ""
 
 
 def test_discover_jkg_asks_a_region_1_adds_one_with_a_name_and_f6_adds_the_rest(api):

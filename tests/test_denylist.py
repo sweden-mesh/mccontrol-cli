@@ -66,9 +66,9 @@ def test_a_refused_command_is_not_signed_and_the_reason_is_in_the_error(tmp_path
     from mccontrol import store as _store
     store = _store.Store(tmp_path / "home")
     store.create_key()
-    store.add_device("LOUTEST", "A1B2C3D4", "JKG")
+    store.add_device("MAST", "A1B2C3D4", "JKG")
     with pytest.raises(envelope.EnvelopeError, match="would refuse 'set repeat off': denied: the remote kill switch"):
-        actions.send(store, "set repeat off", device=store.device("loutest"), dry_run=True)
+        actions.send(store, "set repeat off", device=store.device("mast"), dry_run=True)
 
 
 def test_cautions_cover_what_the_deny_list_newly_admits():

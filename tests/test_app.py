@@ -140,7 +140,7 @@ ALIVE = """from mccontrol import actions
 def _alive(store, **_k):
     e = lambda node, name, known: {"node": node[:8], "key": node, "name": name, "version": "lou-20", "state": "online",
                                    "known_as": known, "added": False, "alive": {"state": "online", "region": "se-jkp"}}
-    return [e("4FD099CC" + "A" * 56, "SE-JKG-LOUTEST", None), e("A1B2C3D4" + "B" * 56, "SE-JKG-Meadow", "Meadow")]
+    return [e("4FD099CC" + "A" * 56, "SE-JKG-MAST", None), e("A1B2C3D4" + "B" * 56, "SE-JKG-Meadow", "Meadow")]
 actions.discover_alive = _alive"""
 
 
@@ -149,7 +149,7 @@ def test_f5_finds_your_nodes_from_alive_with_no_region_asked_and_f7_remembers_th
     assert "Find the nodes" not in text and "Found: 2" in text            # no region asked
     assert "Found in" not in text and "se-jkp" not in text               # no region shown
     devices = {d["node"]: d for d in json.loads((home / "devices.json").read_text())}
-    assert devices["4FD099CC"]["name"] == "SE-JKG-LOUTEST" and devices["4FD099CC"]["region"] == ""
+    assert devices["4FD099CC"]["name"] == "SE-JKG-MAST" and devices["4FD099CC"]["region"] == ""
     assert devices["4FD099CC"]["key"] == "4FD099CC" + "A" * 56 and len(devices) == 4
 
 
