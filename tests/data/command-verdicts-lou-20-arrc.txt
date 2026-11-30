@@ -69,7 +69,7 @@ allowed|set name Foo
 allowed|reboot
 allowed|clkreboot
 allowed|clear stats
-allowed|neighbor.remove 4AC61A7F
+allowed|neighbor.remove A1B2C3D4
 allowed|powersaving on
 allowed|gps on
 allowed|set ota.auto on
