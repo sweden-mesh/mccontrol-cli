@@ -13,7 +13,8 @@ said to send them anyway:
                        plane until it is back.
   set mqtt.iata        moves the node to another region's topics. On
                        lou-19 and older, change its region here to
-                       match; a lou-20 node is reached without it.
+                       match; a node on lou-20 or later is reached
+                       without it.
   set mqttN.*          changes that slot's broker or credentials; if the
                        control plane rides that slot, it may go silent.
   set name             renames the node as the whole mesh sees it.

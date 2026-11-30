@@ -32,7 +32,7 @@ mcc3; mccontrol-spec's wire format has the bytes):
   reply topic named only inside the command. The broker sees neither the command nor who sent
   it: mccontrol signs in with a throwaway key, a new one each time the tool starts. There is no IATA, no
   region and no broadcast topic, and every node uses the shared broker.
-- **Discovery from alive.** Each lou-20 Observer node keeps a sealed "alive" message on the broker
+- **Discovery from alive.** Each Observer node on lou-20 or later keeps a sealed "alive" message on the broker
   (`mcc/alive/<KEY>`, soon after it connects and then about every 15 minutes; `set alive.interval
   <5-1440>` changes that) that only its owner's key opens.
   `mccontrol discover` (no region) reads them all and lists the nodes that are yours, wherever
@@ -58,9 +58,9 @@ mcc3; mccontrol-spec's wire format has the bytes):
   is lou-20 or later, gets mcc3; any other gets the per-node IATA scheme it has always spoken,
   on its stored region (the device view says which). `mccontrol discover <IATA>` is the old
   discovery, a signed read to that region, which only lou-19 and older still answer. A lou-19
-  node takes `ota update` over the old scheme, comes back on lou-20, and moves to mcc3 by itself
+  node takes `ota update` over the old scheme, comes back on lou-20 or later, and moves to mcc3 by itself
   at its first alive. lou-21 removes the old scheme; mccontrol drops it after that.
-- **The settings have new names.** On lou-20 the plane's settings are `cmd` (`set cmd on`,
+- **The settings have new names.** From lou-20 the plane's settings are `cmd` (`set cmd on`,
   `set cmd.pubkey`, `get cmd`, `cmd ping`), and the old `mqtt.cmd` names are gone: the node
   answers them as unknown. The stored settings carry over, the key and its counter included. One
   exception: a lou-18 node set with `set mqtt.cmd on <host>` lost that slot at its reboot and
@@ -152,7 +152,7 @@ pip install git+https://github.com/sweden-mesh/mccontrol-cli   # or `pip install
 mccontrol keygen                                  # once; prints the two serial commands
 mccontrol register                                # once per broker; the broker then checks your commands
 mccontrol test                                    # connect, sign in, subscribe, publish, receive
-mccontrol discover --add                          # your lou-20 nodes, from their alive messages
+mccontrol discover --add                          # your nodes on lou-20 or later, from their alive messages
 mccontrol discover JKG --add                      # lou-19 and older: the nodes in JKG that accept your key
 mccontrol                                         # the screens: Monolith, or the last --ui asked for
 ```
@@ -170,7 +170,7 @@ columns the directory shows.
   the two serial commands that provision a repeater, on one line, and refuses to replace a key by accident.
 - **Devices.** Name, node id (the first eight hex characters of the public key; the whole key
   is kept too), for lou-19 and older the region (the IATA code its observers use), notes, last
-  sent, last result. A lou-20 node needs no region.
+  sent, last result. A node on lou-20 or later needs no region.
 - **Discovery.** On lou-20 and later, from the nodes' sealed alive messages: nothing is sent,
   and only your key opens them. On lou-19 and older, one harmless read signed with your key to a
   region's broadcast topic; only a node that verified the signature answers, so every answer is
@@ -197,7 +197,7 @@ columns the directory shows.
   Beacon server holds (read-only HTTP, no credentials): the status block with the sample's age
   and the telemetry history.
 - **Help.** Topics with cross-links, a command reference, and the same text on the command line:
-  `mccontrol help commands`; for lou-20, `mccontrol help lou20`, `meshonly`, `relay` and `mesh`.
+  `mccontrol help commands`; for lou-20 and later, `mccontrol help lou20`, `meshonly`, `relay` and `mesh`.
 
 ## The command line
 
@@ -237,7 +237,7 @@ says so and asks you to turn one off (`set mqtt2.preset none`) rather than doing
 Then `mccontrol register` once per key, so the broker checks your commands before they fan out.
 For a region with its own broker, see [Your own region](#your-own-region).
 
-**The first key without a cable (lou-20).** A remote admin, logged in to the node over the mesh
+**The first key without a cable (lou-20 and later).** A remote admin, logged in to the node over the mesh
 with its admin password, may type `set cmd.pubkey <key>` too. Only the first key: replacing or
 clearing one stays on the USB console. The node refuses while its admin password is the default,
 shorter than 8 characters or the same as the guest password. mccontrol does not log in as an
@@ -290,7 +290,7 @@ mccontrol send mast reboot --via mesh                        # answers nothing: 
 mccontrol send mast ver                                      # a few minutes later: back on MQTT?
 ```
 
-A lou-20 node takes the sealed request (sub-type `0xC2`, a command of at most 57 bytes); one on
+A node on lou-20 or later takes the sealed request (sub-type `0xC2`, a command of at most 57 bytes); one on
 lou-19 the `0xC1` above (59 bytes); mccontrol picks per node as it does on MQTT.
 
 Over the mesh the plane admits what it admits over MQTT and, only there, the repair
@@ -321,7 +321,7 @@ status Beacon (else its last MQTT answer) has not seen for `mesh_after_mins` (15
 that cannot be reached; otherwise MQTT, and MQTT again after a `mesh-closed`. History records
 the road of every command (`mqtt`, `mesh` or `relay`).
 
-### Through a relay (lou-20)
+### Through a relay (lou-20 and later)
 
 A node of yours on MQTT can send the mesh request for you, so no companion is needed:
 `mccontrol send cabin ver --via relay:mast`. The relay is an Observer `rc` or `arrc` image that
@@ -336,7 +336,7 @@ result line gives it), and a stored path that got no answer to two direct sends 
 forgotten.
 
 One node at a time, never an area or a group, and only what the mesh road admits (57 bytes to
-lou-20, 59 to lou-19). You name the relay: `--via auto` never picks one. The relay must run lou-20
+lou-20, 59 to lou-19). You name the relay: `--via auto` never picks one. The relay must run lou-20 or later
 or later and be on MQTT. It sends one command at a time within an airtime budget (5 % of 15
 minutes, about 26 commands, then 1 % of the next 15, about 5; floods one a minute, then one in
 five minutes, 100 a day) and waits two minutes for the answer;
@@ -395,7 +395,7 @@ that hold their public key; the broker stops forgeries and floods, it does not h
    `mccontrol test --region VGR` connects, signs in, publishes and receives there.
 4. **Provision each repeater** over serial: `set cmd.pubkey <your 64-hex public key>`, then
    the command slot. For the shared broker that is `set cmd on`. For a region's own broker,
-   `set cmd on mqtt.meshcore-vgr.se`. Those are lou-20's names: on lou-19 and older type
+   `set cmd on mqtt.meshcore-vgr.se`. Those are the names from lou-20: on lou-19 and older type
    `set mqtt.cmd.pubkey`, `set mqtt.cmd on` and (lou-18 and later) `set mqtt.cmd on <host>`. On
    lou-17 and older a custom slot (any free one from 2 to 6):
 
@@ -427,7 +427,7 @@ Nothing is handed out or typed; the key is the identity, and that is how the def
 `mqtt-meshcore.louie.se` knows who publishes. A login from the broker's password file sets its username
 and password, and those are used instead.
 
-The lou-20 plane (mcc3) signs in differently: with a throwaway key drawn at random, so
+The mcc3 plane (from lou-20) signs in differently: with a throwaway key drawn at random, so
 the broker never learns which key owns which commands; your key only signs and seals. The
 throwaway is drawn each time the tool starts and kept in memory only; a new one is drawn at once
 when the broker refuses it, and the commands of one run (an area, a group, a set) share one

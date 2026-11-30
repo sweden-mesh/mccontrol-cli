@@ -28,7 +28,7 @@ Upgrading a node
   that slot at its next reboot (a fault in lou-18). Type "set cmd on
   <host>" once more after the upgrade to stay on that server, or the
   bare "set cmd on" for the shared broker, which is where this tool
-  reaches a lou-20 node (see [[ownregion]]).
+  reaches a node on lou-20 or later (see [[ownregion]]).
   A lou-19 Observer node takes "ota update" over the old scheme, comes
   back on lou-20, and the tool moves to the new scheme at its first
   alive message. Rolling back to lou-18 keeps the key, counter and slot.
