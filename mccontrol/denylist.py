@@ -74,6 +74,7 @@ VERBS = (
     ("mqtt.cmd ping", True),       # the same before lou-20 (ar-12)
     ("ota update", True),               # lou-19: one node at a time, see BROADCAST_REFUSED
     ("advert", True), ("advert.zerohop", True),   # lou-21: one remote advert per 30 minutes, the node's limit
+    ("filter", False),             # lou-21: the forwarding filter, read, added and switched live
 )
 
 # What the broadcast topic refuses besides a transmit (`mqttCtrlBroadcastRefused`, lou-19):
@@ -117,6 +118,8 @@ def refusal(command):
     if "|" in text:
         return "'|' is the envelope's field separator; region put one name at a time"
     low = text.lower()
+    if clock_step(text):
+        return None                    # lou-21: a clock step on either road, either way (below)
     for prefix, why in DENIED_FAMILIES:
         if _boundary(text, prefix):
             return f"denied: {why}"
@@ -144,8 +147,16 @@ MESH_ALLOWANCE_WITH_VALUE = ("set wifi.ssid ", "set wifi.pwd ", "set cmd on ", "
 MESH_ALLOWANCE_EXACT = ("set cmd on", "set mqtt.cmd on")
 # From lou-20 the mesh road also mends a clock that fell behind: `time <epoch>`, all digits, a
 # time at or before the command's own expiry by an hour at most (`mqttCtrlMeshClockStep`). It is
-# admitted on a mesh-only node too, and never over MQTT.
+# admitted on a mesh-only node too. From lou-21 over MQTT as well, and it sets the clock back as
+# well as forward (operator 2026-11-30); lou-20 refuses it over MQTT (firmware.ARRIVED).
 MESH_CLOCK_STEP = re.compile(r"time [0-9]{10}")
+CLOCK_STEP_FLOOR = 1735689600     # 2025-01-01: an earlier time is no clock step, and stays denied
+
+
+def clock_step(command):
+    """Is `command` a whole clock step the firmware admits (`mqttCtrlMeshClockStep`)?"""
+    text = command or ""
+    return MESH_CLOCK_STEP.fullmatch(text) is not None and CLOCK_STEP_FLOOR <= int(text[5:]) <= 0xFFFFFFFF
 
 # A mesh-only node (an `rc`/`arrc` image without the Observer bridge) has no Wi-Fi and no MQTT:
 # the allowance repairs an uplink it has none of, and these need one
@@ -175,7 +186,7 @@ def mesh_refusal(command, mesh_only=False):
 
     With an uplink the road admits the deny list's admissions and the repair allowance; on a
     mesh-only node the deny list in full, less what needs an uplink."""
-    if MESH_CLOCK_STEP.fullmatch(command or ""):
+    if clock_step(command):
         return None
     if mesh_only:
         if needs_uplink(command) or mesh_allowed(" ".join((command or "").split())):

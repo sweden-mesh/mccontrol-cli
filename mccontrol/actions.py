@@ -138,7 +138,9 @@ def road(store, device, command, via="mqtt", now=None):
     if via != "auto":
         return via, ""
     text = " ".join((command or "").split())
-    if denylist.refusal(text) and denylist.mesh_refusal(text) is None:
+    # a clock step goes over MQTT only from lou-21; on an older or unknown node the mesh takes it
+    older_step = denylist.clock_step(text) and not firmware.admits(device.get("ver"), text)
+    if (denylist.refusal(text) or older_step) and denylist.mesh_refusal(text) is None:
         return "mesh", "only the mesh road admits it"
     mins = int(store.config().get("mesh_after_mins", 15))
     now = time.time() if now is None else now
@@ -271,7 +273,8 @@ def send(store, command, device=None, region=None, dry_run=False, wait_secs=None
     Raises `envelope.EnvelopeError`, `transport.BrokerError`, `mesh.MeshError` or
     `store.StoreError`.
     """
-    # `time now`: this computer's clock, for a node whose own fell behind (lou-20, the mesh road).
+    # `time now`: this computer's clock, for a node whose own is behind (lou-20, the mesh road) or
+    # ahead (lou-21, either road).
     if " ".join((command or "").split()).lower() == "time now":
         command = f"time {int(time.time())}"
     if via == RELAY_ROAD:

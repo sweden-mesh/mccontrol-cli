@@ -34,7 +34,7 @@ ROAD_MQTT, ROAD_MESH = 0x00, 0x01
 KIND_COMMAND, KIND_RESULT, KIND_ALIVE = 0x43, 0x52, 0x41      # "C", "R", "A"
 KIND_FORWARD, KIND_FORWARD_RESULT = 0x46, 0x66                # "F", "f"
 MESH_SUBTYPE = 0xC2
-MESH_V1_SUBTYPE = 0xC1             # the lou-19 mesh request: a relay forwards it too
+MESH_V1_SUBTYPE = 0xC1             # the lou-19 mesh request; from lou-21 neither a node nor a relay takes it
 FLAG_DELEGATION = 0x01             # reserved: lou-20 and lou-21 refuse it
 FLAG_ZERO_HOP = 0x02               # mesh requests only: answer once, directly, with an empty path
 MESH_FLAGS = (0, FLAG_ZERO_HOP)    # what a mesh request may carry; on MQTT commands flags stay 0
@@ -61,7 +61,7 @@ ROUTE_DIRECT, ROUTE_FLOOD, ROUTE_FLOOD_WIDE = 0, 1, 2
 ROUTES = ("direct", "flood", "flood-wide")     # flood: the relay's region home; flood-wide: its default scope
 FORWARD_PATH = 57                  # the path field of a forward
 FORWARD_BODY = 132                 # the body field: a mesh request from its sub-type byte on
-FORWARD_MIN_BODY = 74              # the shortest 0xC1 request (a one-byte command)
+FORWARD_MIN_BODY = 132             # a whole 0xC2 request; a lou-20 relay also took a 0xC1 of 74 and up
 FORWARD_SIZE = 2 + NONCE_LEN + 4 + 4 + RID_LEN + 32 + 1 + 1 + FORWARD_PATH + 1 + FORWARD_BODY + TAG_LEN   # 278
 FORWARD_RESULT_PLAIN = 256
 FORWARD_RESULT_PATH = 64
@@ -494,15 +494,13 @@ def path_bytes(path_len, room):
 
 
 def _forward_body_ok(body):
-    if body[:1] == bytes([MESH_SUBTYPE]):
-        return len(body) == FORWARD_BODY
-    return body[:1] == bytes([MESH_V1_SUBTYPE]) and FORWARD_MIN_BODY <= len(body) <= FORWARD_BODY
+    return body[:1] == bytes([MESH_SUBTYPE]) and len(body) == FORWARD_BODY
 
 
 def seal_forward(keys, relay_key_hex, counter, expiry, rid, target_key_hex, route, body, path_len=0, path=b"",
                  nonce=None):
     """The base64url payload for `mcc/cmd/<RELAY KEY>` that has the relay transmit `body` (a mesh
-    request from its sub-type byte on: the 132 bytes of a 0xC2, or a 0xC1) to the target.
+    request from its sub-type byte on: the 132 bytes of a 0xC2) to the target.
     `keys` are the RELAY's; the AEAD under K_fwd is the whole proof, the request inside carries
     the owner's signature for the target. Refuses what a relay would answer `bad-body`."""
     target = _forward_checks(relay_key_hex, target_key_hex, rid, route, path_len, path, body)
@@ -521,7 +519,7 @@ def _forward_checks(relay_key_hex, target_key_hex, rid, route, path_len, path, b
     if path_bytes(path_len, FORWARD_PATH) != len(path):
         raise Mcc3Error(f"the path does not match its length byte, or is over {FORWARD_PATH} bytes")
     if not _forward_body_ok(body):
-        raise Mcc3Error("a relay forwards a 0xC2 request of 132 bytes or a 0xC1 request of 74..132 bytes")
+        raise Mcc3Error("a relay forwards a 0xC2 request of 132 bytes")
     if target == relay:
         raise Mcc3Error("a relay does not forward to itself")
     return bytes.fromhex(target)

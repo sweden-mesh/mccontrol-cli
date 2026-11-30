@@ -19,7 +19,7 @@ def test_the_firmwares_verdicts_match_the_denylist_and_the_ar_11_row():
     for line in lines:
         verdict, command = line.split("|", 1)
         # the deny list mirrors the newest firmware; a verb admitted later is that row's
-        ours = denylist.refusal(command) is None and firmware.ARRIVED.get(command, 0) <= 11
+        ours = denylist.refusal(command) is None and firmware.arrived_in(command) <= 11
         admits = firmware.admits("esp32s3-v1.17.1-ar-11-x", command)
         if ours != (verdict == "allowed") or admits != (verdict == "allowed"):
             mismatches.append((command, verdict, "tool allows" if ours else "tool refuses", "ar-11 admits" if admits else "ar-11 refuses"))
@@ -66,7 +66,7 @@ def test_lou_20_rc_matches_the_firmwares_verdicts():
 
 
 def test_lou_21_arrc_matches_the_firmwares_verdicts():
-    """Copied at lou-21 (fork/observer e309217f), where `advert` and `advert.zerohop` are admitted."""
+    """Copied at lou-21 (fork/observer 3dbcfc5e): `advert`, `advert.zerohop`, a whole `time <epoch>` and `filter` admitted."""
     _check("command-verdicts-lou-21-arrc.txt", "esp32s3-v1.18.0-lou-21-arrc-observer-1a2b3c4d")
 
 
