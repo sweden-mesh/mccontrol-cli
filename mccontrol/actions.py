@@ -5,7 +5,7 @@ import os
 import random
 import time
 
-from . import beacon, commands, denylist, envelope, firmware, mcc3, mesh, nodestats, plane, silence, store as _store, transport
+from . import beacon, book, commands, denylist, envelope, firmware, mcc3, mesh, nodestats, plane, silence, store as _store, transport
 from .store import _now as _store_now
 
 # Commands that take something away from a repeater. Each is sent only after the person has
@@ -1051,6 +1051,7 @@ def discover_alive(store, wait_secs=None, progress=None, add=False, client_facto
     if len(cache) != before:
         store.save_ecdh_cache(cache)
     by_key = {(d.get("key") or "").upper(): d for d in store.devices() if d.get("key")}
+    removed = store.hidden()            # the owner removed them: heard again, they stay out until added back
     found = []
     for key, (state, fields, at) in seen.items():
         d = by_key.get(key)
@@ -1072,7 +1073,7 @@ def discover_alive(store, wait_secs=None, progress=None, add=False, client_facto
         entry = {"node": key[:envelope.NODE_HEX_LEN], "key": key, "name": (fields or {}).get("name", ""),
                  "version": (fields or {}).get("version", ""), "state": rec["state"],
                  "known_as": None if d is None else (d.get("name") or d["node"]), "added": False, "alive": rec}
-        if add and d is None and store.device(entry["node"]) is None:
+        if add and d is None and store.device(entry["node"]) is None and entry["node"] not in removed:
             adopt(store, {"node": key, "key": key, "region": "", "alive": rec}, entry["name"])
             entry["added"] = True
         found.append(entry)
@@ -1203,3 +1204,230 @@ def _announced(store, seed, cache, entries, announced, add, observer_name):
                       "state": "heard", "known_as": None if d is None else (d.get("name") or d["node"]),
                       "added": added, "alive": None, "heard": rec, "catchers": rows})
     return found
+
+
+# -- the owner's node book (W-42) ----------------------------------------------------------
+# The devices with a whole key, as the book has them, merged with the book on the command server
+# on one connection: read, merge, take the merge into the store, write it back only when it
+# differs, at most once a minute. Nothing is sent on the air.
+
+# MCCONTROL_BOOK_AUTO=off stops the reads and writes made on their own (the tests set it, and a
+# scripted broker stops them too), so nothing reaches a command server by accident.
+BOOK_READ_AFTER_SECS = 300      # the terminal tool reads again when the last read is older
+BOOK_WRITE_GAP_SECS = 60
+BOOK_REWRITE_DAYS = 30          # the server clears a book not written for 180 days
+BOOK_NOTICE = ("your node list is kept sealed on the command server so your other mccontrol and Home Assistant "
+               "see it; only your key opens it ('mccontrol book off' to stop)")
+_book_lock = __import__("threading").Lock()
+
+
+def _relay_keys(devices):
+    """8 hex -> whole key, from your devices and the Observers that caught them."""
+    out = {}
+    for d in devices:
+        for c in d.get("catchers") or []:
+            if c.get("key"):
+                out.setdefault(c["key"][:envelope.NODE_HEX_LEN], c["key"].upper())
+    out.update({d["node"]: d["key"].upper() for d in devices if d.get("key")})
+    return out
+
+
+def _device_fields(d, keys):
+    """A device's book fields, `{name: [value, t]}` and the per-relay maps."""
+    at = d.get("book_at") or {}
+    f = {}
+    for field, name in _store.BOOK_FIELDS.items():
+        value = d.get(field)
+        if field == "name" and not value or field in ("ver", "mesh_only") and value is None \
+                or field == "relay_choice" and field not in d:
+            continue
+        f[name] = [value, int(at.get(field) or 0)]
+    if d.get("relay_hears"):
+        f["relayHears"] = dict(d["relay_hears"])
+    paths = {}
+    for relay, p in (d.get("relay_paths") or {}).items():
+        key = p.get("key") or keys.get(relay)
+        if key:
+            paths[key] = [{"len": p["len"], "path": p["path"].lower()}, _store.epoch_of(p.get("at"))]
+    for relay, t in (d.get("relay_paths_gone") or {}).items():
+        key = keys.get(relay)
+        if key and key not in paths:
+            paths[key] = [None, t]
+    if paths:
+        f["relayPaths"] = paths
+    return f
+
+
+def book_local(store):
+    """The book as this store has it: the last merge, with the owner's adds and removals since,
+    and each device's fields over it (the newer stamp wins, as in any merge)."""
+    devices = store.devices()
+    keys = _relay_keys(devices)
+    kept = store.book_state()["doc"]
+    local = book.empty()
+    for d in devices:
+        key = (d.get("key") or "").upper()
+        if key:                         # a device from before the book is added as of when you added it
+            added = None if key in kept["nodes"] else _store.epoch_of(d.get("added")) or None
+            local["nodes"][key] = {"added": added, "removed": None, "f": _device_fields(d, keys)}
+    return book.merge(kept, local)
+
+
+def _wins(remote, local_value, local_t):
+    return (remote[1], book.canonical(remote[0])) > (local_t, book.canonical(local_value))
+
+
+def book_take(store, merged):
+    """The merged book into the store: a listed node you do not have is added (named when the
+    name is free); a newer field replaces yours; a node removed in the book is forgotten here."""
+    for key, e in merged["nodes"].items():
+        node = key[:envelope.NODE_HEX_LEN]
+        devices = store.devices()
+        d = next((x for x in devices if (x.get("key") or "").upper() == key), None)
+        if d is None and any(x["node"] == node for x in devices):
+            continue                    # the same 8 characters, another key or one kept without its key
+        f = e.get("f") or {}
+        if not book.listed(e):
+            if d is not None:
+                store.remove_device(d["node"], _from_book=True)
+            continue
+        if d is None:
+            name = f.get("name", ["", 0])[0] if book._stamped(f.get("name")) else ""
+            name = name if isinstance(name, str) and not any(
+                x["name"].lower() == name.lower() for x in devices) else ""
+            d = store.add_device(name[:40], key, "", "", key=key,
+                                 _from_book={"name": f["name"][1]} if name else {})
+        at = d.get("book_at") or {}
+        changes, stamps = {}, {}
+        for field, name in _store.BOOK_FIELDS.items():
+            got = f.get(name)
+            if not book._stamped(got) or not _wins(got, d.get(field), int(at.get(field) or 0)):
+                continue
+            value = got[0]
+            if field == "name" and (not isinstance(value, str) or any(
+                    x["name"].lower() == value.lower() and x["node"] != d["node"] for x in store.devices())):
+                continue
+            if field == "ver" and not isinstance(value, str) or field == "mesh_only" and value not in (True, False, None):
+                continue
+            changes[field], stamps[field] = value, got[1]
+        hears = dict(d.get("relay_hears") or {})
+        for relay, got in (f.get("relayHears") or {}).items():
+            if book._stamped(got) and (relay not in hears or book._newer(got, hears[relay]) is got):
+                hears[relay] = got
+        if hears != (d.get("relay_hears") or {}):
+            changes["relay_hears"] = hears
+        paths, gone = dict(d.get("relay_paths") or {}), dict(d.get("relay_paths_gone") or {})
+        for relay, got in (f.get("relayPaths") or {}).items():
+            if not book._stamped(got) or len(relay) != 64:
+                continue
+            r8 = relay[:envelope.NODE_HEX_LEN]
+            mine = paths.get(r8)
+            t = _store.epoch_of(mine.get("at")) if mine else gone.get(r8, -1)
+            if got[1] <= t:
+                continue
+            value = got[0]
+            if value is None:
+                paths.pop(r8, None)
+                gone[r8] = got[1]
+            elif isinstance(value, dict) and isinstance(value.get("len"), int) and isinstance(value.get("path"), str):
+                paths[r8] = {"len": value["len"], "path": value["path"].upper(), "at": _store.iso_of(got[1]), "key": relay}
+        if paths != (d.get("relay_paths") or {}):
+            changes["relay_paths"] = paths
+        if gone != (d.get("relay_paths_gone") or {}):
+            changes["relay_paths_gone"] = gone
+        if changes:
+            store.update_device(d["node"], _from_book=stamps, **changes)
+
+
+def book_due(store, now=None):
+    """Whether a sync has something to do: the last read is old, or a change waits and may go."""
+    now = time.time() if now is None else now
+    if os.environ.get("MCCONTROL_BOOK_AUTO", "on") == "off" or faked() or not store.has_key() \
+            or not store.book_on():
+        return False
+    state = store.book_state()
+    return now - state["last_sync"] > BOOK_READ_AFTER_SECS or (
+        state["dirty"] and now - state["last_write"] >= BOOK_WRITE_GAP_SECS)
+
+
+def book_sync(store, now=None, client_factory=None, notice=True):
+    """Read, merge, take and (when it differs, at most once a minute) write the book, on one
+    connection. `{state, nodes, removed, counter, notice}`: state `off`, `written`, `unchanged`,
+    `waiting` (a change waits for the minute) or `too-big` (nothing written; the owner is told)."""
+    now = int(time.time() if now is None else now)
+    config = store.config()
+    if not store.book_on():
+        return {"state": "off", "nodes": None, "removed": None, "counter": None, "notice": None}
+    seed = store.seed()
+    with _book_lock, plane.run():
+        state = store.book_state()
+        got = plane.read_book(config, seed, last_counter=state["last_counter"] or None,
+                              client_factory=client_factory, store=store)
+        remote_counter, remote = got if got else (None, None)
+        merged = book.merge(book_local(store), remote) if remote else book_local(store)
+        book_take(store, merged)
+        state = store.book_state()
+        state.update(doc=merged, last_sync=now, last_counter=max(state["last_counter"], remote_counter or 0))
+        need = (not book.same(merged, remote) if remote else bool(merged["nodes"])) or (
+            remote is not None and now - int(remote.get("at") or 0) > BOOK_REWRITE_DAYS * 86400)
+        result = "unchanged"
+        if need and now - state["last_write"] < BOOK_WRITE_GAP_SECS:
+            result, state["dirty"] = "waiting", True
+        elif need:
+            try:
+                out = book.prune(dict(merged, at=now, by="cli"))
+            except book.TooBig:
+                out = None
+                result = "too-big"
+            if out is not None:
+                counter = max(now, state["last_counter"] + 1)
+                plane.write_book(config, seed, book.seal_book(seed, out, counter), client_factory=client_factory,
+                                 store=store)
+                state.update(last_counter=counter, last_write=now, dirty=False)
+                result = "written"
+        else:
+            state["dirty"] = False
+        said = notice and not state["notice_shown"]      # said once, where someone reads it
+        notice = BOOK_NOTICE if said else None
+        state["notice_shown"] = state["notice_shown"] or said
+        store.save_book_state(state)
+    return {"state": result, "nodes": sum(book.listed(e) for e in merged["nodes"].values()),
+            "removed": sum(not book.listed(e) for e in merged["nodes"].values()), "counter": state["last_counter"],
+            "notice": notice}
+
+
+def book_quietly(store, now=None):
+    """A sync when one is due, before or after a command; a failure never stops the command."""
+    try:
+        if book_due(store, now):
+            return book_sync(store, now, notice=False)
+    except (transport.BrokerError, OSError, _store.StoreError, envelope.EnvelopeError, ValueError):
+        pass
+    return None
+
+
+def book_off(store, client_factory=None):
+    """Switch the book off: the server's copy cleared with an empty retained message, then no
+    more reading or writing."""
+    plane.write_book(store.config(), store.seed(), "", client_factory=client_factory, store=store)
+    state = store.book_state()
+    state.update(on=False, dirty=False, last_write=0, last_sync=0)
+    store.save_book_state(state)
+
+
+def book_view(store):
+    """What `mccontrol book show` and GET /book say."""
+    out = {"on": store.book_on() if store.has_key() else True, "id": None, "last_sync": None, "last_write": None,
+           "dirty": False, "nodes": []}
+    if not store.has_key():
+        return out
+    state = store.book_state()
+    doc = book.merge(book_local(store), state["doc"]) if out["on"] else state["doc"]
+    out.update(id=book.book_ids(store.seed())[0][:8], dirty=bool(state["dirty"]),
+               last_sync=_store.iso_of(state["last_sync"]) if state["last_sync"] else None,
+               last_write=_store.iso_of(state["last_write"]) if state["last_write"] else None)
+    for key, e in sorted(doc["nodes"].items()):
+        name = (e.get("f") or {}).get("name")
+        out["nodes"].append({"key": key, "name": name[0] if book._stamped(name) and isinstance(name[0], str) else "",
+                             "listed": book.listed(e), "added": e.get("added"), "removed": e.get("removed")})
+    return out

@@ -19,7 +19,7 @@ import contextlib
 import threading
 import time
 
-from . import envelope, mcc3, transport
+from . import book, envelope, mcc3, transport
 
 _session = None
 _session_lock = threading.Lock()
@@ -340,3 +340,44 @@ def scan(config, seed_hex, cache, wait_secs=10.0, progress=None, client_factory=
         raise transport.BrokerError(f"{config['broker']} refused the subscription to {mcc3.ALIVE_FILTER}: "
                                     f"{', '.join(refused())}")
     return seen
+
+
+# -- the owner's node book (W-42) ------------------------------------------------------------
+
+BOOK_WAIT_SECS = 2.0            # the retained book comes right after the subscription, or not at all
+
+
+def read_book(config, seed_hex, last_counter=None, wait_secs=BOOK_WAIT_SECS, client_factory=None, store=None):
+    """The retained book on the exact `mcc/book/<ID>` (never `mcc/book/+`: the ID is the book's
+    secret): `(counter, doc)`, or None when there is none, it is empty, or it does not open (a
+    reader refuses silently and changes nothing). Reads only."""
+    topic = book.topic(book.book_ids(seed_hex)[0])
+    got = {}
+    done = threading.Event()
+
+    def on_message(_c, _u, msg):
+        if msg.topic == topic:
+            got["payload"] = msg.payload
+            done.set()
+
+    with _connection(config, client_factory, store) as client:
+        client.on_message = on_message
+        client.subscribe(topic, qos=1)
+        transport._wait(wait_secs, done.is_set, lambda: [], None)
+    payload = got.get("payload")
+    if not payload:
+        return None
+    try:
+        return book.open_book(seed_hex, book.book_ids(seed_hex)[0], payload, last_counter=last_counter)
+    except mcc3.Refused:
+        return None
+
+
+def write_book(config, seed_hex, payload, client_factory=None, store=None):
+    """Publish a sealed book (or "", which clears the server's copy) retained on `mcc/book/<ID>`;
+    inside a `run`, on the connection the read used."""
+    topic = book.topic(book.book_ids(seed_hex)[0])
+    with _connection(config, client_factory, store) as client:
+        info = client.publish(topic, payload, qos=1, retain=True)
+        info.wait_for_publish(timeout=10)
+    return topic

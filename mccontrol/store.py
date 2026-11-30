@@ -19,7 +19,7 @@ import os
 import pathlib
 import stat
 
-from . import envelope, mcc3
+from . import book, envelope, mcc3
 
 # The configuration is the control brokers and nothing else: the ones that take the signed
 # commands and carry the results back. A region is a property of each device, since one
@@ -49,6 +49,10 @@ DEFAULT_CONFIG = {
     # a narrow terminal shows what is chosen here rather than the first that fit.
     "columns": ["reg", "sent", "batt", "seen", "ver", "result"],
 }
+
+# A device's fields that travel in the book, by the book's name for them; each change is stamped
+# in the device's `book_at` (Unix seconds), so the newest evidence wins a merge.
+BOOK_FIELDS = {"name": "name", "ver": "ver", "mesh_only": "meshOnly", "relay_choice": "relayChoice"}
 
 # Alt+1..9 on the main screen and `mccontrol alt <n>` on the command line: a command each,
 # sent without a dialog. Reads by default; a user may put anything there, and a caution
@@ -354,7 +358,7 @@ class Store:
                   or d["node"].upper().startswith(ref.upper())]
         return prefix[0] if len(prefix) == 1 else None
 
-    def add_device(self, name, node, region, notes="", key=None):
+    def add_device(self, name, node, region, notes="", key=None, _from_book=None):
         try:
             key = envelope.node_key(key) if key else envelope.node_key(node)   # a whole key given as the node is kept
             node = envelope.node_id(node)
@@ -375,24 +379,42 @@ class Store:
             raise StoreError("that node is already in the list")
         entry = {"name": name, "node": node, "region": region, "notes": notes.strip(), "added": _now(),
                  "last_sent": None, "last_result": None, "key": key}
+        if name:
+            entry["book_at"] = {"name": (_from_book or {}).get("name", _epoch())}
         devices.append(entry)
         if self.has_key() and node in self.hidden():
             self.unhide(node)           # added again by hand: discover may keep it current
+        if self.has_key() and key and _from_book is None:
+            self.book_entry(key, added=_epoch())        # an owner's add: listed again even after a removal
         self._write_json(self.root / "devices.json", devices)
         return entry
 
-    def update_device(self, node, **changes):
+    def update_device(self, node, _from_book=None, **changes):
+        """Change a device's fields. A field the book carries is stamped now in `book_at` when its
+        value changes; a merge from the book passes the book's stamps as `_from_book`."""
         devices = self.devices()
         for entry in devices:
             if entry["node"] == node:
+                changed = [f for f in BOOK_FIELDS if f in changes and changes[f] != entry.get(f)]
+                if changed or _from_book is not None:
+                    at = dict(entry.get("book_at") or {})
+                    at.update({f: _epoch() for f in changed})
+                    at.update(_from_book or {})
+                    changes["book_at"] = at
+                if (changed or {"relay_paths", "relay_hears"} & set(changes)) and _from_book is None \
+                        and entry.get("key") and self.has_key():
+                    self.book_dirty()
                 entry.update(changes)
                 self._write_json(self.root / "devices.json", devices)
                 return entry
         raise StoreError("no such device")
 
-    def remove_device(self, node):
+    def remove_device(self, node, _from_book=False):
         gone = next((d for d in self.devices() if d["node"] == node), None)
-        if gone is not None and gone.get("heard"):
+        if gone is not None and gone.get("key") and self.has_key():
+            if not _from_book:          # the owner's removal: it stays out, heard again or not, until added back
+                self.book_entry(gone["key"], removed=_epoch())
+        elif gone is not None and gone.get("heard"):
             self.hide(node)             # found in the shared node store: it would come back on the next discover
         devices = [d for d in self.devices() if d["node"] != node]
         self._write_json(self.root / "devices.json", devices)
@@ -458,11 +480,13 @@ class Store:
             self.update_device(node, relay_paths=paths)
             return None, None
         after = old.get("next")
+        gone = {}
         if after:
             paths[relay_node] = after
         else:
             del paths[relay_node]
-        self.update_device(node, relay_paths=paths)
+            gone = {"relay_paths_gone": dict(d.get("relay_paths_gone") or {}, **{relay_node: _epoch()})}
+        self.update_device(node, relay_paths=paths, **gone)
         return old, after
 
     def next_guest_counter(self, relay_key_hex, now=None):
@@ -500,16 +524,75 @@ class Store:
         self._save_keyed("node-store", tried)
 
     def hidden(self):
-        """The nodes (8 hex) forgotten after the shared node store found them: kept out of discover."""
-        return set(self._keyed("hidden").get("nodes") or [])
+        """The nodes (8 hex) the owner removed: kept out of discover. The removals in the book, and
+        any of the old list whose whole key is not known (`book_state` moves the rest)."""
+        doc = self.book_state()["doc"]
+        gone = {k[:envelope.NODE_HEX_LEN] for k, e in doc["nodes"].items() if not book.listed(e)}
+        return gone | set(self._keyed("hidden").get("nodes") or [])
 
     def hide(self, node):
-        nodes = self.hidden() | {node.upper()}
+        nodes = set(self._keyed("hidden").get("nodes") or []) | {node.upper()}
         self._save_keyed("hidden", {"nodes": sorted(nodes)})
 
     def unhide(self, node):
-        nodes = self.hidden() - {node.upper()}
+        nodes = set(self._keyed("hidden").get("nodes") or []) - {node.upper()}
         self._save_keyed("hidden", {"nodes": sorted(nodes)})
+
+    # -- the owner's node book (W-42) ---------------------------------------------------
+    # Per command key, book/<key16>.json: whether the book is on (by default) and its notice was
+    # said, the book as last merged (`doc`, whose `added` and `removed` are the owner's own and up
+    # to date between syncs), the highest counter seen or written, when it was last read and
+    # written, and whether a change waits to be written.
+
+    def book_state(self):
+        state = self._keyed("book")
+        state.setdefault("doc", book.empty())
+        for k, v in (("on", True), ("notice_shown", False), ("last_counter", 0), ("last_sync", 0),
+                     ("last_write", 0), ("dirty", False)):
+            state.setdefault(k, v)
+        old = self._keyed_path("hidden")
+        legacy = set(self._keyed("hidden").get("nodes") or [])
+        if legacy:                      # the removals kept before the book: each whole key from the store's tries
+            at = int(old.stat().st_mtime)
+            keys = {k[:envelope.NODE_HEX_LEN]: k for k in self.tried()}
+            moved = {n for n in legacy if n in keys}
+            for n in sorted(moved):
+                e = state["doc"]["nodes"].setdefault(keys[n], {"added": None, "removed": None, "f": {}})
+                e["removed"] = max(e.get("removed") or 0, at)
+            if moved:
+                state["dirty"] = True
+                self._save_keyed("book", state)
+                self._save_keyed("hidden", {"nodes": sorted(legacy - moved)})
+        return state
+
+    def save_book_state(self, state):
+        self._save_keyed("book", state)
+
+    def book_entry(self, key, added=None, removed=None):
+        """The owner added (`added`) or removed (`removed`) the node with this whole key, at that time."""
+        state = self.book_state()
+        e = state["doc"]["nodes"].setdefault(key.upper(), {"added": None, "removed": None, "f": {}})
+        # the owner's latest act wins, even within the second of the one before it
+        if added is not None:
+            e["added"] = max(e.get("added") or 0, added, (e.get("removed") or 0) + 1)
+        if removed is not None:
+            e["removed"] = max(e.get("removed") or 0, removed, (e.get("added") or 0) + 1)
+        state["dirty"] = True
+        self.save_book_state(state)
+
+    def book_on(self, on=None):
+        """Whether the book is on for the key in use; with `on`, switch it."""
+        state = self.book_state()
+        if on is not None and state["on"] != on:
+            state["on"] = on
+            self.save_book_state(state)
+        return state["on"]
+
+    def book_dirty(self):
+        state = self.book_state()
+        if not state["dirty"]:
+            state["dirty"] = True
+            self.save_book_state(state)
 
     # -- mcc3: the shared secret with each node (IATA-2) --------------------------------
 
@@ -675,3 +758,20 @@ class Store:
 
 def _now():
     return datetime.datetime.now().replace(microsecond=0).isoformat(sep=" ")
+
+
+def _epoch():
+    import time
+    return int(time.time())
+
+
+def epoch_of(text):
+    """Unix seconds of a time as the store writes it (`_now`), 0 when there is none."""
+    try:
+        return int(datetime.datetime.fromisoformat(text).timestamp()) if text else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+def iso_of(secs):
+    return datetime.datetime.fromtimestamp(secs).replace(microsecond=0).isoformat(sep=" ")

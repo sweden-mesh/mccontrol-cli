@@ -17,6 +17,7 @@
     mccontrol history <device>
     mccontrol discover [--add]     your nodes, wherever they are, from their alive messages
     mccontrol discover <region>    lou-19 and older: the old read broadcast to an IATA region
+    mccontrol book [show|sync|on|off]   your node list, kept sealed on the command server
     mccontrol test [--region R]    connect, sign in, subscribe and publish on the control broker
     mccontrol register             register your key with every broker in use (--region R: that one)
     mccontrol --api <url> ...      any of these through a running API instead of one of its own
@@ -157,6 +158,9 @@ def build_parser():
     fk.add_argument("--yes", action="store_true", help="skip the airtime question (the reboot is still asked)")
     hp = sub.add_parser("help", help="the help topics as text")
     hp.add_argument("topic", nargs="?", default="index")
+    bk = sub.add_parser("book", help="your node list, kept sealed on the command server for your other tools")
+    bk.add_argument("action", nargs="?", default="show", choices=("show", "sync", "on", "off"))
+    bk.add_argument("--yes", action="store_true", help="off: do not ask")
     h = sub.add_parser("history", help="what was sent to a device and what came back")
     h.add_argument("device")
     h.add_argument("--limit", type=int, default=30)
@@ -319,14 +323,66 @@ def _config(api, args):
     return 0
 
 
+def _book_due(api):
+    """The node book read (and a change written) when due; quiet, and never in the way."""
+    try:
+        job = _job(api, api.start_book_sync(if_due=True), quiet=True)
+    except ApiError:
+        return
+    if job and job["result"].get("notice"):
+        print(f"note: {job['result']['notice']}", file=sys.stderr)
+    if job and job["result"]["state"] == "too-big":
+        print("note: your node book is too big for the command server even without removed nodes; "
+              "it was not written", file=sys.stderr)
+
+
+def _book(api, args):
+    if args.action == "on":
+        api.put_book(True)
+        print("node book on: your node list is kept sealed on the command server")
+        return _book(api, argparse.Namespace(action="sync", yes=False))
+    if args.action == "off":
+        if not args.yes and not _ask("Switch the node book off? Its copy on the command server is cleared, "
+                                     "and your other mccontrol and Home Assistant no longer see it."):
+            print("nothing changed")
+            return 2
+        job = _job(api, api.put_book(False, confirm=True), quiet=True)
+        if job is None:
+            return 130
+        print("node book off: the copy on the command server is cleared")
+        return 0
+    if args.action == "sync":
+        job = _job(api, api.start_book_sync())
+        if job is None:
+            return 130
+        r = job["result"]
+        if r.get("notice"):
+            print(f"note: {r['notice']}", file=sys.stderr)
+        said = {"written": "written", "unchanged": "read; nothing new to write",
+                "waiting": "read; the change is written on the next sync (one write a minute)",
+                "too-big": "read; too big to write even without removed nodes: nothing written",
+                "off": "off: 'mccontrol book on' to start it"}[r["state"]]
+        print(f"node book {said}" + (f"; {r['nodes']} nodes, {r['removed']} removed" if r["nodes"] is not None else ""))
+        return 1 if r["state"] == "too-big" else 0
+    b = api.get_book()
+    print(f"node book {'on' if b['on'] else 'off'}" + (f", id {b['id']}..." if b["id"] else "")
+          + f"; last read {b['last_sync'] or 'never'}, last written {b['last_write'] or 'never'}"
+          + ("; a change waits" if b["dirty"] else ""))
+    for n in b["nodes"]:
+        print(f"{n['key'][:8]}  {(n['name'] or '-')[:24]:24} {'listed' if n['listed'] else 'removed'}")
+    return 0
+
+
 def _add(api, args):
     region = "" if args.region == "-" else args.region
     entry = api.add_device(args.node, region, name=args.name, notes=" ".join(args.notes))
     print(f"added {entry['name']} ({entry['node'][:8]})" + (f" in {entry['region']}" if entry["region"] else ""))
+    _book_due(api)
     return 0
 
 
 def _devices(api, _args):
+    _book_due(api)
     rows = api.devices(sort="added")["devices"]
     if not rows:
         print("no devices yet: mccontrol add <name> <node-hex>")
@@ -344,6 +400,7 @@ def _remove(api, args):
     device = _device(api, args.device)
     api.forget(device["node"])
     print(f"forgot {device['name'] or device['node']}")
+    _book_due(api)
     return 0
 
 
@@ -758,7 +815,7 @@ COMMANDS = {"keygen": _keygen, "key": _key, "config": _config, "add": _add, "dev
             "remove": _remove, "send": _send, "groups": _groups, "group": _group, "regions": _regions, "history": _history,
             "discover": _discover, "test": _test, "help": _help, "alt": _alt, "shortcuts": _shortcuts,
             "run": _run, "sets": _sets, "stats": _stats, "register": _register, "fleet": _fleet, "refresh": _refresh, "commands": _commands, "reads": _reads,
-            "firstkey": _firstkey}
+            "firstkey": _firstkey, "book": _book}
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -24,6 +24,10 @@ def _isolated_home(tmp_path, monkeypatch):
     switched the operator's TLS off. Tests that pass their own home are unaffected."""
     monkeypatch.setenv("MCCONTROL_HOME", str(tmp_path / "isolated-home"))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    # The node book (W-42) is read and written on its own before and after a command; in the
+    # tests only where a test asks for it, so no test reaches a broker by accident.
+    # Set in the environment, so the interfaces' tests that start the tool in a pty inherit it.
+    monkeypatch.setenv("MCCONTROL_BOOK_AUTO", "off")
 
 
 @pytest.fixture

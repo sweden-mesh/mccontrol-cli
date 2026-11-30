@@ -23,7 +23,7 @@ KEEP = 200                              # finished jobs remembered for GET /jobs
 # discovery stops its listening and the regions left, but not the name read after it.
 CANCELLABLE = {"send": True, "run-set": True, "discover": True, "refresh-names": True, "refresh-fleet": True,
                "statistics": True, "test": False, "register": False,
-               "firstkey": False}
+               "firstkey": False, "book-sync": False}
 _order = itertools.count()
 _HEX64 = re.compile(r"[0-9A-Fa-f]{64}")
 
@@ -341,7 +341,7 @@ def start_send(ctx, _p, _q, body):
             store.record(None, command, actions.area_topic(area), None, note=f"{answered} of {len(devices)} answered", road=via)
         return {"command": command, "lines": lines, "answered": answered, "asked": asked, "dry_run": dry, "topics": topics}
 
-    return 202, ctx.jobs.start("send", work).snapshot()
+    return 202, ctx.jobs.start("send", _with_book(store, work)).snapshot()
 
 
 def start_firstkey(ctx, _p, _q, body):
@@ -468,7 +468,7 @@ def start_discover(ctx, _p, _q, body):
         job.update(answered=len(found), text=f"{len(found)} found in {', '.join(regions)}")
         return {"regions": regions, "found": found}
 
-    return 202, ctx.jobs.start("discover", work).snapshot()
+    return 202, ctx.jobs.start("discover", _with_book(store, work)).snapshot()
 
 
 def _start_discover_alive(ctx, body):
@@ -499,7 +499,7 @@ def _start_discover_alive(ctx, body):
         job.update(answered=len(found), text=f"{len(found)} of your nodes found by their alive messages")
         return {"regions": [], "found": found}
 
-    return 202, ctx.jobs.start("discover", work).snapshot()
+    return 202, ctx.jobs.start("discover", _with_book(store, work)).snapshot()
 
 
 def start_refresh_names(ctx, _p, _q, body):
@@ -527,7 +527,7 @@ def start_refresh_names(ctx, _p, _q, body):
         job.update(text=f"{versioned} of {len(devices)} gave a version; {named} named")
         return {"named": named, "versioned": versioned, "asked": asked, "lines": lines}
 
-    return 202, ctx.jobs.start("refresh-names", work).snapshot()
+    return 202, ctx.jobs.start("refresh-names", _with_book(store, work)).snapshot()
 
 
 def start_refresh_fleet(ctx, _p, _q, body):
@@ -637,6 +637,63 @@ def start_register(ctx, _p, _q, body):
     return 202, ctx.jobs.start("register", work).snapshot()
 
 
+# -- the owner's node book (W-42) --------------------------------------------------------
+
+def _with_book(store, work):
+    """The book read before a verb that lists or changes devices, and written after it when it
+    changed, each only when due (`actions.book_quietly`); a failure there never fails the verb."""
+    def wrapped(job):
+        actions.book_quietly(store)
+        try:
+            return work(job)
+        finally:
+            actions.book_quietly(store)
+    return wrapped
+
+
+def start_book_sync(ctx, _p, _q, body):
+    """Read, merge and write the owner's book now; with `if_due`, only when the last read is over
+    five minutes old or a change waits (`not-due` otherwise)."""
+    if_due = bool((body or {}).get("if_due"))
+    ctx.store.seed()
+    store = ctx.store
+
+    def work(job):
+        if if_due and not actions.book_due(store):
+            return {"state": "not-due", "nodes": None, "removed": None, "counter": None, "notice": None}
+        job.update(text="reading the book on the command server")
+        result = actions.book_sync(store)
+        job.update(text=f"book {result['state']}: {result['nodes']} nodes")
+        return result
+
+    return 202, ctx.jobs.start("book-sync", work).snapshot()
+
+
+def put_book(ctx, _p, _q, body):
+    """Switch the book on (200), or off (202, a job): off asks for `confirm`, clears the server's
+    copy with an empty retained message, then reads and writes no more."""
+    on = (body or {}).get("on")
+    if not isinstance(on, bool):
+        raise bad("on is true or false")
+    if on:
+        ctx.store.seed()
+        ctx.store.book_on(True)
+        return 200, actions.book_view(ctx.store)
+    if not body.get("confirm"):
+        raise ApiError(409, "confirm_required", "switching the book off clears its copy on the command server; "
+                                                 "your other mccontrol and Home Assistant no longer see it. "
+                                                 "Send again with confirm: true.")
+    ctx.store.seed()
+    store = ctx.store
+
+    def work(job):
+        job.update(text="clearing the book on the command server")
+        actions.book_off(store)
+        return {"state": "off", "nodes": None, "removed": None, "counter": None, "notice": None}
+
+    return 202, ctx.jobs.start("book-sync", work).snapshot()
+
+
 def list_jobs(ctx, _p, _q, _b):
     return 200, {"jobs": [j.snapshot() for j in ctx.jobs.all()]}
 
@@ -665,6 +722,8 @@ TABLE = [
     ("POST", "/jobs/statistics", start_statistics),
     ("POST", "/jobs/test", start_test),
     ("POST", "/jobs/register", start_register),
+    ("POST", "/jobs/book-sync", start_book_sync),
+    ("PUT", "/book", put_book),
     ("GET", "/jobs/{id}", get_job),
     ("DELETE", "/jobs/{id}", cancel_job),
 ]

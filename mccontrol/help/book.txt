@@ -1,0 +1,22 @@
+Your node book
+
+Your list of nodes is kept sealed on the command server, so your other
+mccontrol (this tool and the web app) and the HA integration see the same
+list. Only your command key opens it; the server stores bytes it cannot
+read, under a name it cannot tie to you. Nothing is sent on the air.
+
+The book holds, for each node you have: its whole key, your name for
+it, its version, whether it has Wi-Fi, the relay you chose for it, and
+which relays hear it and by what path. Never notes, history, groups or
+any command. Where two tools learned different things, the newest wins.
+
+A node you remove stays removed, heard again or not, until you add it
+back by its key or by adding it from a discovery ([[discover]]).
+
+The list is read when you list, discover or send and the last read is
+over five minutes old, and written after a change, at most once a
+minute. "mccontrol book" shows it; "mccontrol book sync" reads and
+writes it now. "mccontrol book off" asks first, then clears the copy on
+the server and stops reading and writing; "mccontrol book on" starts
+again. After a key replacement the book is written under the new key
+([[signing]]).

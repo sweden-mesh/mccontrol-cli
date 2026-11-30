@@ -488,6 +488,69 @@
     ]
    }
   },
+  "/book": {
+   "get": {
+    "operationId": "get_book",
+    "summary": "The owner's node book (W-42): on or off, its ID's first 8 characters, when it was last read and written, whether a change waits, and its nodes as this store has them",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Book"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     }
+    }
+   },
+   "put": {
+    "operationId": "put_book",
+    "summary": "Switch the book on (200), or off (202, a book-sync job that clears the copy on the command server with an empty retained message, then reads and writes no more; off without confirm: true is a 409 confirm_required)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BookChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Book"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Accepted: the job clearing the book is running",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     }
+    }
+   }
+  },
   "/devices/{ref}/reads": {
    "get": {
     "operationId": "reads",
@@ -1789,6 +1852,40 @@
     },
     "x-result-schema": {
      "$ref": "#/components/schemas/RegisterResult"
+    }
+   }
+  },
+  "/jobs/book-sync": {
+   "post": {
+    "operationId": "start_book_sync",
+    "summary": "Read the owner's book on the command server (the exact mcc/book/<ID>), merge it, take the merge into the device list, and write it back retained when it differs, at most once a minute; with if_due only when the last read is over five minutes old or a change waits",
+    "responses": {
+     "202": {
+      "description": "Accepted: the job is running",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BookSyncJob"
+       }
+      }
+     }
+    },
+    "x-result-schema": {
+     "$ref": "#/components/schemas/BookSyncResult"
     }
    }
   }
@@ -3591,7 +3688,8 @@
        "statistics",
        "test",
        "register",
-       "firstkey"
+       "firstkey",
+       "book-sync"
       ]
      },
      "status": {
@@ -4555,6 +4653,135 @@
       "description": "other messages the companion handed over meanwhile"
      }
     }
+   },
+   "Book": {
+    "type": "object",
+    "properties": {
+     "on": {
+      "type": "boolean"
+     },
+     "id": {
+      "type": "string",
+      "nullable": true,
+      "description": "the first 8 hex characters of the book's ID; null without a key"
+     },
+     "last_sync": {
+      "type": "string",
+      "nullable": true
+     },
+     "last_write": {
+      "type": "string",
+      "nullable": true
+     },
+     "dirty": {
+      "type": "boolean",
+      "description": "a change waits to be written (at most one write a minute)"
+     },
+     "nodes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "key": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "listed": {
+         "type": "boolean",
+         "description": "false: the owner removed it, and it stays out until added back"
+        },
+        "added": {
+         "type": "integer",
+         "nullable": true
+        },
+        "removed": {
+         "type": "integer",
+         "nullable": true
+        }
+       },
+       "required": [
+        "key",
+        "name",
+        "listed",
+        "added",
+        "removed"
+       ]
+      }
+     }
+    },
+    "required": [
+     "on",
+     "id",
+     "last_sync",
+     "last_write",
+     "dirty",
+     "nodes"
+    ]
+   },
+   "BookChange": {
+    "type": "object",
+    "properties": {
+     "on": {
+      "type": "boolean"
+     },
+     "confirm": {
+      "type": "boolean",
+      "description": "needed to switch off: the server's copy is cleared"
+     }
+    },
+    "required": [
+     "on"
+    ]
+   },
+   "BookSyncJob": {
+    "type": "object",
+    "properties": {
+     "if_due": {
+      "type": "boolean"
+     }
+    }
+   },
+   "BookSyncResult": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "written",
+       "unchanged",
+       "waiting",
+       "too-big",
+       "off",
+       "not-due"
+      ]
+     },
+     "nodes": {
+      "type": "integer",
+      "nullable": true
+     },
+     "removed": {
+      "type": "integer",
+      "nullable": true
+     },
+     "counter": {
+      "type": "integer",
+      "nullable": true
+     },
+     "notice": {
+      "type": "string",
+      "nullable": true,
+      "description": "said once, the first time the book is used"
+     }
+    },
+    "required": [
+     "state",
+     "nodes",
+     "removed",
+     "counter",
+     "notice"
+    ]
    }
   },
   "responses": {

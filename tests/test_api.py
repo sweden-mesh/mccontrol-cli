@@ -203,6 +203,20 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     assert status == 409 and body["error"]["code"] == "finished"
     assert call(url, "GET", f"/jobs/{jobs[0]['id']}")[1]["cancel_requested"] is False
     assert call(url, "GET", "/jobs/nope")[0] == 404
+    # the owner's node book (W-42), over a broker that keeps nothing
+    from mccontrol import plane
+    written = []
+    monkeypatch.setattr(plane, "read_book", lambda *a, **k: None)
+    monkeypatch.setattr(plane, "write_book", lambda config, seed, payload, **k: written.append(payload))
+    assert call(url, "GET", "/book")[1]["on"] is True
+    assert run(url, "book-sync", {"if_due": True})["result"]["state"] == "not-due"     # never on its own in the tests
+    assert run(url, "book-sync")["result"]["state"] == "unchanged" and written == []   # no node has a whole key
+    assert call(url, "PUT", "/book", {"on": "no"})[0] == 400
+    assert call(url, "PUT", "/book", {"on": False})[1]["error"]["code"] == "confirm_required"
+    status, job = call(url, "PUT", "/book", {"on": False, "confirm": True})
+    assert status == 202 and finish(url, job)["result"]["state"] == "off" and written == [""]
+    assert call(url, "GET", "/book")[1]["on"] is False
+    assert call(url, "PUT", "/book", {"on": True})[1]["on"] is True
     assert spec_routes() - SEEN == set(), "routes the walk did not exercise"
 
 
