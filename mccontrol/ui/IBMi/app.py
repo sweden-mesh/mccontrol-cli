@@ -306,7 +306,7 @@ class App:
     def forget(self, d):
         if confirm(self.t, "Confirm Forget of Device", [
                 f"Name . . . :  {d.get('name') or '(unnamed)'}", f"Node . . . :  {d['node']}",
-                f"Region . . :  {d.get('region') or '?'}", "",
+                f"Region . . :  {d.get('region') or '-'}", "",
                 "The device is forgotten here. Nothing is sent to it; its history file stays."],
                 "Press Enter to confirm your choice for 4=Forget, F12 to return."):
             if self.call(self.c.forget, d["node"]):
@@ -323,7 +323,7 @@ class App:
             fleet = d.get("fleet") or {}
             cells = d.get("cells") or {}
             lst.head = [f"Name . . . :  {(d.get('name') or '(unnamed)')[:24]:24}  Node . . . . :  {d['node']}",
-                        f"Region . . :  {(d.get('region') or '?'):24}  Version  . . :  {(d.get('ver') or '-')[:30]}",
+                        f"Region . . :  {(d.get('region') or '-'):24}  Version  . . :  {(d.get('ver') or '-')[:30]}",
                         f"Broker . . :  {d.get('broker') or '?'}",
                         f"Last sent  :  {(d.get('last_sent') or '-'):24}  Last result  :  {d.get('last_result') or '-'}",
                         f"Battery  . :  {(cells.get('batt') or '-').strip() or '-':24}  Seen . . . . :  "

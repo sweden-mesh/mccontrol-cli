@@ -109,3 +109,19 @@ def test_the_alive_battery_is_a_reading_and_the_newest_one_wins():
     assert directory.battery(d)["source"] == "alive" and directory.battery_text(d, NOW) == "3.92 V, 5 min ago, from its alive"
     older = dict(d, alive={"state": "online", "at": at, "battery_mv": None})
     assert directory.battery(older)["source"] == "beacon"
+
+
+def test_a_node_without_a_region_shows_a_dash_not_a_question_mark():
+    """A lou-20 node has no region by design: '-' (none), never '?' (unknown)."""
+    from mccontrol import directory
+    cells = directory.cells({"name": "Meadow", "node": "A1B2C3D4", "region": "", "key": "A1B2C3D4" + "0" * 56})
+    assert cells["reg"] == "-   "
+
+
+def test_the_send_confirmation_names_no_region_when_there_is_none():
+    from mccontrol.ui.IBMi import fmt
+    one, _ = fmt.target_line([{"name": "Meadow", "node": "A1B2C3D4", "region": ""}])
+    two, _ = fmt.target_line([{"name": "a", "node": "A1B2C3D4", "region": ""}, {"name": "b", "node": "9E8F7A6B", "region": ""}])
+    assert one == "Meadow  (A1B2C3D4)" and two == "2 tagged devices"
+    jkg, _ = fmt.target_line([{"name": "Meadow", "node": "A1B2C3D4", "region": "JKG"}])
+    assert jkg == "Meadow  (A1B2C3D4, JKG)"

@@ -722,7 +722,7 @@ class App:
         d = self.cursor_device
         if not d:
             return
-        if not confirm(self.screen, "Forget device", [f"{d.get('name') or d['node']}  ({d['node']}, {d.get('region') or '?'})",
+        if not confirm(self.screen, "Forget device", [f"{d.get('name') or d['node']}  ({d['node']}{', ' + d['region'] if d.get('region') else ''})",
                                                        "Nothing is sent to it; its history file stays."],
                        "removes it from your list.", yes="Forget", redraw_under=self.draw):
             return
@@ -783,9 +783,9 @@ class App:
         if region:
             target_line = f"EACH of your devices in {region}"
         elif len(targets) == 1:
-            target_line = f"{targets[0].get('name') or targets[0]['node']}  ({targets[0]['node']}, {targets[0].get('region') or '?'})"
+            target_line = f"{targets[0].get('name') or targets[0]['node']}  ({targets[0]['node']}{', ' + targets[0]['region'] if targets[0].get('region') else ''})"
         else:
-            target_line = f"{len(targets)} tagged devices in {targets[0].get('region') or '?'}"
+            target_line = f"{len(targets)} tagged devices" + (f" in {targets[0]['region']}" if targets[0].get('region') else '')
         return targets, target_line
 
     def run_set(self, region=None):

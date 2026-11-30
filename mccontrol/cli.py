@@ -327,7 +327,7 @@ def _devices(api, _args):
         print("no devices yet: mccontrol add <name> <node-hex>")
         return 0
     for d in rows:
-        where = d["scheme"] if d.get("scheme") == "mcc3" else (d.get("region") or "?")   # an IATA only where it is used
+        where = d["scheme"] if d.get("scheme") == "mcc3" else (d.get("region") or "-")   # an IATA only where it is used
         print(f"{(d['name'] or '(unnamed)'):18} {d['node'][:8]}  {where:4}  via {d['broker']:24} "
               f"last sent {d['last_sent'] or '-':20} {d['last_result'] or '':12} {d['notes']}"
               + (f"  {d['heard_line']}; battery {d['battery'] or 'unknown'}" if d.get("heard_line") else "")
