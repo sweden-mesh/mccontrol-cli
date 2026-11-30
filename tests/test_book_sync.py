@@ -221,3 +221,34 @@ def test_book_off_clears_the_server_copy_and_stops(tmp_path, monkeypatch, capsys
     assert cli.main(["book"]) == 0 and capsys.readouterr().out.startswith("node book off")
     assert cli.main(["book", "on"]) == 0
     assert TOPIC in broker.retained and s.book_on() is True
+
+
+def test_a_key_replacement_writes_the_book_under_the_new_id(tmp_path, broker):
+    from mccontrol import rekey
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    a.add_device("Far", STRANGER, "", key=STRANGER)
+    a.remove_device(STRANGER[:8])
+    actions.book_sync(a, now=T0)
+    new_seed = "44" * 32
+    rekey.start(a, new_seed)
+    rekey.finish(a, leave_behind=True)
+    state = a.book_state()
+    assert state["dirty"] and NODE in state["doc"]["nodes"] and not book.listed(state["doc"]["nodes"][STRANGER])
+    assert actions.book_sync(a, now=T0 + 100)["state"] == "written"
+    new_id = book.book_ids(new_seed)[0]
+    doc = book.open_book(new_seed, new_id, broker.retained["mcc/book/" + new_id])[1]
+    assert book.listed(doc["nodes"][NODE]) and not book.listed(doc["nodes"][STRANGER])
+    assert TOPIC in broker.retained                                         # the old one is left to expire
+
+
+def test_the_screens_start_a_book_sync_when_due(tmp_path, monkeypatch):
+    from mccontrol import launch
+    from mccontrol.ui import MeshcoreCommander
+    monkeypatch.setenv("MCCONTROL_HOME", str(tmp_path / "ui"))
+    make(tmp_path, "ui")
+    jobs = []
+    monkeypatch.setattr(MeshcoreCommander, "run", lambda client: jobs.append(client.call("GET", "/jobs")) or 0)
+    assert launch.run(None, "MeshcoreCommander") == 0
+    (job,) = jobs[0]["jobs"]
+    assert job["verb"] == "book-sync"

@@ -33,6 +33,15 @@ def listing(found):
     return "\n".join(["interfaces (mccontrol --ui <name>):"] + [f"  {n:{width}}  {d}" for n, d in found.items()])
 
 
+def _book_at_start(client):
+    """The owner's node book read (and a waiting change written) as the screens start, when due:
+    a job the screens do not wait for; without a key, or with the book off, nothing."""
+    try:
+        client.start_book_sync(if_due=True)
+    except apiclient.ApiError:
+        pass
+
+
 def run(store, name=None, api=None):
     """Run the interface `name`, or the last one used, over `store` (None: the default), or
     over the API already running at the base URL `api`, starting none; the exit code."""
@@ -55,6 +64,7 @@ def run(store, name=None, api=None):
             return 2
         if name:
             client.set_config(ui=chosen)
+        _book_at_start(client)
         return importlib.import_module(f"mccontrol.ui.{chosen}").run(client)
     finally:
         if server is not None:
