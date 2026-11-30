@@ -31,16 +31,16 @@ The recipe
   1. Connect your companion, in reach of the node or of the mesh. Or
      name a relay: --via relay:<device> in place of --via mesh.
   2. Send the repair over the mesh:
-       mccontrol send loutest set wifi.ssid HomeNet --via mesh
-       mccontrol send loutest set wifi.pwd s3cret --via mesh
+       mccontrol send mast set wifi.ssid HomeNet --via mesh
+       mccontrol send mast set wifi.pwd s3cret --via mesh
      or point the command slot at the broker:
-       mccontrol send loutest set cmd on --via mesh
-       mccontrol send loutest set cmd on mqtt.example.se --via mesh
+       mccontrol send mast set cmd on --via mesh
+       mccontrol send mast set cmd on mqtt.example.se --via mesh
      The bare "set cmd on" puts the slot back on the shared broker.
      (On lou-19 the line is "set mqtt.cmd on".)
-  3. Reboot to apply it:  mccontrol send loutest reboot --via mesh
+  3. Reboot to apply it:  mccontrol send mast reboot --via mesh
      A reboot answers nothing; the node restarts first.
-  4. Confirm on MQTT, a few minutes later:  mccontrol send loutest ver
+  4. Confirm on MQTT, a few minutes later:  mccontrol send mast ver
      A node is back on the plane about 3 minutes after its network is.
 
 What the mesh road admits

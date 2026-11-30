@@ -6,7 +6,7 @@ Wi-Fi or broker has failed (see [[mesh]]). You need no companion radio.
 The node that sends is the relay; the node the command is for is the
 target.
 
-  mccontrol send cabin ver --via relay:loutest
+  mccontrol send cabin ver --via relay:mast
 
 What can be a relay
   An Observer image with remote control (rc or arrc) on lou-20 or later,
