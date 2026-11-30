@@ -244,6 +244,16 @@ class Client:
     def start_register(self, broker=None, region=None):
         return self._start("register", broker=broker, region=region)
 
+    def start_book_sync(self, if_due=None):
+        return self._start("book-sync", if_due=if_due)
+
+    def get_book(self):
+        return self.call("GET", "/book")
+
+    def put_book(self, on, confirm=None):
+        """On: the book (200). Off: a job (202) that clears the server's copy; needs confirm."""
+        return self.call("PUT", "/book", body={k: v for k, v in (("on", on), ("confirm", confirm)) if v is not None})
+
     def wait_job(self, job_id, on_progress=None, poll=0.2, timeout=None):
         """Poll a job until it is no longer running and return its record.
 

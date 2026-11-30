@@ -1,0 +1,223 @@
+"""The owner's node book on the command server (W-42e): two stores with one key converge through a
+FAKE broker that keeps retained messages; a removal holds against discovery; the book is read and
+written on the exact topic only, written only when it changed and at most once a minute; `book off`
+clears the server's copy. Nothing here opens a broker."""
+import json
+import types
+
+import pytest
+
+from mccontrol import actions, book, cli, envelope, mcc3, plane, store as _store, transport
+from test_plane import NODE, OWNER_SEED, STRANGER, alive
+
+T0 = 2000000000                       # after any stamp the clock gives these tests
+BOOK_ID = book.book_ids(OWNER_SEED)[0]
+TOPIC = "mcc/book/" + BOOK_ID
+
+
+class Broker:
+    """Enough of paho: a login, retained messages delivered on an exact subscription, publishes kept."""
+
+    retained, published, subscribed = {}, [], []
+
+    def __init__(self, config, seed_hex=None):
+        self.on_connect = self.on_message = self.on_subscribe = None
+
+    def username_pw_set(self, user, password):
+        pass
+
+    def connect(self, *_a, **_k):
+        pass
+
+    def loop_start(self):
+        self.on_connect(self, None, None, types.SimpleNamespace(is_failure=False))
+
+    def subscribe(self, topic, qos=0):
+        Broker.subscribed.append(topic)
+        for t, payload in list(Broker.retained.items()):
+            if t == topic or (topic.endswith("/+") and t.rsplit("/", 1)[0] == topic[:-2]):
+                self.on_message(self, None, types.SimpleNamespace(topic=t, payload=payload.encode()))
+
+    def publish(self, topic, payload, qos=0, retain=False):
+        Broker.published.append((topic, payload, retain))
+        if retain:
+            if payload:
+                Broker.retained[topic] = payload
+            else:
+                Broker.retained.pop(topic, None)
+        return types.SimpleNamespace(wait_for_publish=lambda timeout=0: None)
+
+    def loop_stop(self):
+        pass
+
+    def disconnect(self):
+        pass
+
+
+@pytest.fixture
+def broker(monkeypatch):
+    Broker.retained, Broker.published, Broker.subscribed = {}, [], []
+    monkeypatch.setattr(transport, "_client", Broker)
+    monkeypatch.setattr(transport, "_wait", lambda total, done, answered, progress: None)
+    plane.new_session()
+    yield Broker
+    plane.new_session()
+
+
+def make(tmp_path, name):
+    s = _store.Store(tmp_path / name)
+    s.import_key(OWNER_SEED)
+    s.save_config(broker="broker.invalid")
+    return s
+
+
+def names(s):
+    return sorted((d["key"], d["name"]) for d in s.devices())
+
+
+def book_writes(b):
+    return [p for t, p, _r in b.published if t == TOPIC]
+
+
+def test_two_stores_with_one_key_converge(tmp_path, broker):
+    a, b = make(tmp_path, "a"), make(tmp_path, "b")
+    a.add_device("Mast", NODE, "", key=NODE)
+    b.add_device("Far", STRANGER, "", key=STRANGER)
+    assert actions.book_sync(a, now=T0)["state"] == "written"
+    assert actions.book_sync(b, now=T0 + 1)["state"] == "written"           # merged A's into B's
+    assert actions.book_sync(a, now=T0 + 2)["state"] == "unchanged"         # A takes B's, nothing to add
+    assert names(a) == names(b) == sorted([(NODE, "Mast"), (STRANGER, "Far")])
+    assert broker.subscribed and set(broker.subscribed) == {TOPIC}          # the exact topic, never mcc/book/+
+    assert all(r for t, _p, r in broker.published if t == TOPIC)            # retained
+    counter, doc = book.open_book(OWNER_SEED, BOOK_ID, broker.retained[TOPIC])
+    assert counter == T0 + 1 and doc["by"] == "cli" and set(doc["nodes"]) == {NODE, STRANGER}
+
+
+def test_the_newest_field_wins_and_an_unchanged_book_is_not_written(tmp_path, broker):
+    a, b = make(tmp_path, "a"), make(tmp_path, "b")
+    a.add_device("Mast", NODE, "", key=NODE)
+    actions.book_sync(a, now=T0)
+    actions.book_sync(b, now=T0 + 10)
+    b.update_device(NODE[:8], name="Mast-north", _from_book={"name": T0 + 500})
+    b.update_device(NODE[:8], ver="v1.18.0-lou-21-arrc")                  # stamped now: newer than both
+    assert actions.book_sync(b, now=T0 + 600)["state"] == "written"
+    actions.book_sync(a, now=T0 + 700)
+    d = a.device(NODE[:8])
+    assert d["name"] == "Mast-north" and d["ver"] == "v1.18.0-lou-21-arrc"
+    before = len(book_writes(broker))
+    assert actions.book_sync(a, now=T0 + 800)["state"] == "unchanged"
+    assert len(book_writes(broker)) == before
+
+
+def test_at_most_one_write_a_minute_and_the_change_waits(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    assert actions.book_sync(a, now=T0)["state"] == "written"
+    a.add_device("Far", STRANGER, "", key=STRANGER)
+    assert a.book_state()["dirty"]
+    assert actions.book_sync(a, now=T0 + 30)["state"] == "waiting"
+    assert a.book_state()["dirty"] and len(book_writes(broker)) == 1
+    assert actions.book_sync(a, now=T0 + 61)["state"] == "written"
+    assert not a.book_state()["dirty"]
+    counters = [book.open_book(OWNER_SEED, BOOK_ID, p)[0] for p in book_writes(broker)]
+    assert counters == [T0, T0 + 61]
+
+
+def test_due_follows_the_read_age_and_a_waiting_change(tmp_path, broker, monkeypatch):
+    monkeypatch.delenv("MCCONTROL_BOOK_AUTO")
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    assert actions.book_due(a, now=T0)                                      # never read
+    assert actions.book_sync(a, now=T0)["state"] == "written"
+    assert not actions.book_due(a, now=T0 + 299) and actions.book_due(a, now=T0 + 301)
+    a.add_device("Far", STRANGER, "", key=STRANGER)
+    assert not actions.book_due(a, now=T0 + 59) and actions.book_due(a, now=T0 + 60)
+    a.book_on(False)
+    assert not actions.book_due(a, now=T0 + 1000)
+
+
+def test_a_removed_node_stays_out_when_heard_again_until_added_back(tmp_path, broker):
+    a, b = make(tmp_path, "a"), make(tmp_path, "b")
+    broker.retained[mcc3.alive_topic(NODE)] = alive()
+    actions.discover_alive(a, add=True)
+    assert a.device(NODE[:8])["key"] == NODE
+    actions.book_sync(a, now=T0)
+    actions.book_sync(b, now=T0 + 1)
+    assert b.device(NODE[:8]) is not None
+    a.remove_device(NODE[:8])
+    actions.book_sync(a, now=T0 + 100)
+    found = actions.discover_alive(a, add=True)                            # its alive opens again
+    assert [e["added"] for e in found if e["key"] == NODE] == [False] and a.device(NODE[:8]) is None
+    actions.book_sync(b, now=T0 + 200)
+    assert b.device(NODE[:8]) is None                                       # B forgets it too
+    actions.discover_alive(b, add=True)
+    assert b.device(NODE[:8]) is None
+    entry = book.open_book(OWNER_SEED, BOOK_ID, broker.retained[TOPIC])[1]["nodes"][NODE]
+    assert not book.listed(entry) and entry["f"]["name"][0] == "SE-JKG-MAST"   # evidence kept, still removed
+    a.add_device("Mast", NODE, "", key=NODE)                                # the owner adds it back
+    actions.book_sync(a, now=T0 + 300)
+    actions.book_sync(b, now=T0 + 400)
+    assert b.device(NODE[:8]) is not None                                   # listed again for B
+
+
+def test_the_old_hidden_list_moves_into_the_book(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.save_tried({NODE: "1.1.1!"})
+    a.hide(NODE[:8])
+    a.hide("DEADBEEF")                                                      # no whole key known: kept as it was
+    state = a.book_state()
+    assert not book.listed(state["doc"]["nodes"][NODE]) and state["dirty"]
+    assert a.hidden() == {NODE[:8], "DEADBEEF"}
+    assert a._keyed("hidden")["nodes"] == ["DEADBEEF"]
+    actions.book_sync(a, now=T0)
+    assert NODE in book.open_book(OWNER_SEED, BOOK_ID, broker.retained[TOPIC])[1]["nodes"]
+
+
+def test_a_book_that_does_not_open_is_ignored_and_replaced(tmp_path, broker):
+    a = make(tmp_path, "a")
+    other = book.seal_book("33" * 32, {"v": 1, "at": 1, "by": "cli", "nodes": {
+        STRANGER: {"added": T0, "removed": None, "f": {}}}}, T0)               # another key's book on our topic
+    broker.retained[TOPIC] = other
+    a.add_device("Mast", NODE, "", key=NODE)
+    assert actions.book_sync(a, now=T0)["state"] == "written"
+    assert names(a) == [(NODE, "Mast")]
+    assert set(book.open_book(OWNER_SEED, BOOK_ID, broker.retained[TOPIC])[1]["nodes"]) == {NODE}
+
+
+def test_the_relay_paths_travel_by_whole_key(tmp_path, broker):
+    a, b = make(tmp_path, "a"), make(tmp_path, "b")
+    a.add_device("Mast", NODE, "", key=NODE)
+    a.add_device("Relay", STRANGER, "", key=STRANGER)
+    a.remember_relay_path(NODE[:8], STRANGER[:8], 2, b"\xa1\xb2")
+    actions.book_sync(a, now=T0)
+    doc = book.open_book(OWNER_SEED, BOOK_ID, broker.retained[TOPIC])[1]
+    assert doc["nodes"][NODE]["f"]["relayPaths"][STRANGER][0] == {"len": 2, "path": "a1b2"}
+    actions.book_sync(b, now=T0 + 1)
+    p = b.device(NODE[:8])["relay_paths"][STRANGER[:8]]
+    assert (p["len"], p["path"], p["key"]) == (2, "A1B2", STRANGER)
+
+
+def test_book_off_clears_the_server_copy_and_stops(tmp_path, monkeypatch, capsys, broker):
+    home = tmp_path / "cli"
+    monkeypatch.setenv("MCCONTROL_HOME", str(home))
+    s = make(tmp_path, "cli")
+    s.add_device("Mast", NODE, "", key=NODE)
+    assert cli.main(["book", "sync"]) == 0
+    captured = capsys.readouterr()
+    assert "node book written; 1 nodes, 0 removed" in captured.out
+    assert "only your key opens it" in captured.err                       # the first-use notice, once
+    assert TOPIC in broker.retained
+    assert cli.main(["book", "sync"]) == 0
+    assert "only your key opens it" not in capsys.readouterr().err
+    monkeypatch.setattr("builtins.input", lambda: "n")
+    assert cli.main(["book", "off"]) == 2 and TOPIC in broker.retained     # asked, and kept on a no
+    monkeypatch.setattr("builtins.input", lambda: "y")
+    assert cli.main(["book", "off"]) == 0
+    assert TOPIC not in broker.retained and broker.published[-1] == (TOPIC, "", True)
+    assert s.book_on() is False
+    published = len(broker.published)
+    assert cli.main(["book", "sync"]) == 0 and "off" in capsys.readouterr().out
+    assert len(broker.published) == published
+    assert cli.main(["book"]) == 0 and capsys.readouterr().out.startswith("node book off")
+    assert cli.main(["book", "on"]) == 0
+    assert TOPIC in broker.retained and s.book_on() is True

@@ -16,6 +16,7 @@ Doing things
   [[sets]]        command sets: a rollout as one named list of steps
   [[discover]]    find the repeaters that accept your key
   [[devices]]     add, change, forget; names and regions
+  [[book]]        your node list, kept sealed for your other tools
   [[history]]     what was sent and what came back
   [[mesh]]        repair a node over the mesh when its Wi-Fi or MQTT fails
   [[reads]]       8=Facts: what is known about the device, each with its age

@@ -315,6 +315,10 @@ def forget(ctx, params, _q, _b):
     return 200, {"forgot": d["node"]}
 
 
+def get_book(ctx, _p, _q, _b):
+    return 200, actions.book_view(ctx.store)
+
+
 def history(ctx, params, query, _b):
     d = device_of(ctx, params["ref"])
     return 200, {"node": d["node"], "history": ctx.store.history(d["node"], limit=_int(query, "limit", 200))}
@@ -578,6 +582,7 @@ TABLE = [
     ("GET", "/devices/{ref}/facts", device_facts),
     ("GET", "/devices/{ref}/commands", device_commands),
     ("GET", "/history", broadcast_history),
+    ("GET", "/book", get_book),
     ("GET", "/commands", table),
     ("GET", "/commands/check", check_command),
     ("POST", "/commands/build", build_command),
