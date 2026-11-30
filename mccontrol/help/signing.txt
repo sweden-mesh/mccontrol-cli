@@ -20,7 +20,7 @@ does that for you. A region's own command broker takes "set cmd on
 takes the same two lines and answers "mesh only" to "get cmd"; see
 [[meshonly]].
 
-The first key without a cable (lou-20)
+The first key without a cable (lou-20 and later)
   A remote admin, logged in to the node over the mesh with its admin
   password, may type "set cmd.pubkey <key>" too, so a board on a mast
   needs no climb. Only the first key: replacing or clearing one stays

@@ -30,7 +30,7 @@ says why before signing, so a refused command costs no command slot:
                                               mesh "time" is admitted)
   serial-only     log, stats-*
 
-"set cmd" and "get cmd.pubkey" are the names on lou-20; on lou-19 and
+"set cmd" and "get cmd.pubkey" are the names from lou-20; on lou-19 and
 older the same settings are "mqtt.cmd", denied in the same way (see
 [[lou20]]). Over the mesh, and only there, the repair is admitted too:
 set wifi.ssid, set wifi.pwd, set cmd on [<host>] and "time" (see
