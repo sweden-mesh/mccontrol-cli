@@ -8,7 +8,8 @@ or mesh), a counter, the expiry and a reply id. The result comes back
 sealed to you on mcc/r/<reply id>, a topic drawn for each session and
 named only inside the command. Each node keeps a sealed alive message on
 mcc/alive/<KEY> that only your key opens. The broker login is a
-throwaway key per session. Over the mesh the same signed command travels
+throwaway key drawn at random, never from yours: one per run of the
+terminal tool, one per page session in the browser. Over the mesh the same signed command travels
 as a sealed request to the node, and its answer is sealed to you. A
 command through a relay is that mesh request wrapped in a forward,
 sealed to the relay on the relay's own mcc/cmd/<KEY>; the relay cannot
