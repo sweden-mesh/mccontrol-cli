@@ -13,7 +13,7 @@ On lou-20 and later
   broker reads none of it and cannot tell which nodes are yours. There
   is no broadcast topic. The counter and the expiry work as below. What
   follows describes the old scheme of lou-19 and older, which a lou-20
-  node with an IATA code also accepts until lou-21.
+  node with an IATA code also accepts; lou-21 removed it.
 
 What the signature covers
   The repeater verifies an Ed25519 signature over the topic, a newline,

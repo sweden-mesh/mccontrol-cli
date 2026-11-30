@@ -59,7 +59,7 @@ mcc3; mccontrol-spec's wire format has the bytes):
   on its stored region (the device view says which). `mccontrol discover <IATA>` is the old
   discovery, a signed read to that region, which only lou-19 and older still answer. A lou-19
   node takes `ota update` over the old scheme, comes back on lou-20 or later, and moves to mcc3 by itself
-  at its first alive. lou-21 removes the old scheme; mccontrol drops it after that.
+  at its first alive. lou-21 removed the old scheme; mccontrol keeps it only for lou-20 and older nodes.
 - **The settings have new names.** From lou-20 the plane's settings are `cmd` (`set cmd on`,
   `set cmd.pubkey`, `get cmd`, `cmd ping`), and the old `mqtt.cmd` names are gone: the node
   answers them as unknown. The stored settings carry over, the key and its counter included. One
