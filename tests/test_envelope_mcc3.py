@@ -373,3 +373,12 @@ def test_mesh_response_zero_fill_does_not_open_an_altered_one():
         mcc3.open_mesh_response(K, bytes(resp) + bytes(5))
     with pytest.raises(mcc3.Refused):
         mcc3.open_mesh_response(K, bytes(resp[:-1]) + b"\x01")
+
+
+def test_the_alive_battery_byte():
+    assert mcc3.alive_battery_byte(0) == 0 and mcc3.alive_battery_byte(None) == 0
+    assert mcc3.alive_battery_byte(3920) == 71 and mcc3.alive_battery_mv(71) == 3920
+    assert mcc3.alive_battery_byte(3929) == 71                        # down to the step below
+    assert mcc3.alive_battery_byte(2519) == 1 and mcc3.alive_battery_byte(1200) == 1
+    assert mcc3.alive_battery_byte(7600) == 255 and mcc3.alive_battery_byte(12000) == 255
+    assert mcc3.alive_battery_mv(0) is None and mcc3.alive_battery_mv(255) == 7600

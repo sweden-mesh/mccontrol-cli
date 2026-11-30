@@ -56,10 +56,14 @@ def _when(text):
 
 def battery(device):
     """The newest battery reading of a device, or None: `{mv, at, source, by}`. `source` is
-    `beacon` (the node's own status, a node on Wi-Fi) or `heard` (the announce of a node without
-    Wi-Fi, caught by `by`, one of your Observer nodes). With both, the newer."""
+    `beacon` (the node's own status, a node on Wi-Fi), `alive` (its alive message, lou-21) or
+    `heard` (the announce of a node without Wi-Fi, caught by `by`, one of your Observer nodes).
+    With more than one, the newest."""
     fleet, heard = device.get("fleet") or {}, device.get("heard") or {}
+    alive = device.get("alive") or {}
     readings = []
+    if alive.get("battery_mv"):
+        readings.append({"mv": alive["battery_mv"], "at": alive.get("at"), "source": "alive", "by": None})
     if fleet.get("battery_mv"):
         readings.append({"mv": fleet["battery_mv"], "at": fleet.get("seen"), "source": "beacon", "by": None})
     if heard.get("battery_mv"):
@@ -79,8 +83,8 @@ def battery_text(device, now=None):
     b = battery(device)
     if not b:
         return ""
-    return f"{b['mv'] / 1000:.2f} V, {ago(b['at'], now)}, " + (f"heard by {b['by']}" if b["source"] == "heard"
-                                                               else "from Beacon")
+    where = {"heard": f"heard by {b['by']}", "alive": "from its alive", "beacon": "from Beacon"}[b["source"]]
+    return f"{b['mv'] / 1000:.2f} V, {ago(b['at'], now)}, {where}"
 
 
 ANNOUNCE_SILENT_HOURS = 48     # a node that announces every 12 or 23 hours: silent after this

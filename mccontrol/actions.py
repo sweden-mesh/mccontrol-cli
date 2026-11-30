@@ -995,6 +995,7 @@ def _alive_record(fields, state, at):
                                            "flags", "mesh", "fingerprint", "version", "region", "name")})
         rec["old_scheme"] = bool(fields["flags"] & 1)
         rec["relay"] = bool(fields["flags"] & mcc3.ALIVE_FLAG_RELAY)     # it relays for its owner
+        rec["battery_mv"] = fields.get("battery_mv")                     # lou-21; None: no reading
     return rec
 
 

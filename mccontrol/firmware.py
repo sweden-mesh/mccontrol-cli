@@ -62,10 +62,14 @@ FEATURES_BEFORE_LOU = "arrc"
 # What a node without auto-reply refuses: the firmware's mqttCtrlCommandAllowed (T-08 of F06).
 AUTOREPLY_FAMILIES = ("trigger", "set autoreply", "get autoreply")
 
-# Commands the deny list admits that arrived after ar-11: the revision that admits each.
+# Commands the deny list admits that arrived after ar-11: the revision that admits each. A key is
+# the command itself or, for a setting that takes a value, its name: `set announce.low 3600`
+# falls under `set announce.low` (`arrived_in`).
 ARRIVED = {"mqtt.cmd ping": 12, "cmd ping": 20, "ota update": 19,
            "get relay": 20, "get sensors": 20, "set relay off": 20, "set relay own": 20,
-           "get cmd.mesh": 20, "get alive.interval": 20, "set relay any": 21, "get relay.guest": 21}
+           "get cmd.mesh": 20, "get alive.interval": 20, "set relay any": 21, "get relay.guest": 21,
+           "get announce.low": 21, "get announce.critical": 21,
+           "set announce.low": 21, "set announce.critical": 21}
 
 # The first revision that opens a v2 envelope.
 V2_FROM = 13
@@ -157,11 +161,18 @@ def _boundary(text, prefix):
     return len(text) == len(prefix) or text[len(prefix)] in " ."
 
 
+def arrived_in(command):
+    """The revision `command` arrived in: the newest of the ARRIVED keys it is or begins with
+    (followed by a space or a dot), 0 for one that was always there."""
+    low = " ".join((command or "").split()).lower()
+    return max([n for key, n in ARRIVED.items() if _boundary(low, key)], default=0)
+
+
 def _row_admits(row, command):
     text = " ".join((command or "").split())
     _tag, n, allowed = row
     if allowed is None:
-        return denylist.refusal(text) is None and n >= ARRIVED.get(text.lower(), 0)
+        return denylist.refusal(text) is None and n >= arrived_in(text)
     low = text.lower()
     for entry in allowed:
         if entry in AR10_FAMILIES:

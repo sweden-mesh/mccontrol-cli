@@ -100,3 +100,12 @@ def test_two_nodes_on_ar_10_and_ar_11_differ_in_the_ver_column_at_every_width():
     assert directory.header(57).rstrip().endswith("AR") and "Ver" in directory.header(111) and "Ver" in directory.header(38, ["ver"])
     assert directory.row(new, 57).rstrip().endswith("11") and directory.row(plain, 57).rstrip().endswith("-")
     assert directory.cells(old)["ver"] == "ar-10 1.17.1"
+
+
+def test_the_alive_battery_is_a_reading_and_the_newest_one_wins():
+    at = (NOW - datetime.timedelta(minutes=5)).isoformat(sep=" ")
+    d = dict(_devs()[0], alive={"state": "online", "at": at, "battery_mv": 3920},
+             fleet={"battery_mv": 4000, "seen": (NOW - datetime.timedelta(hours=3)).isoformat()})
+    assert directory.battery(d)["source"] == "alive" and directory.battery_text(d, NOW) == "3.92 V, 5 min ago, from its alive"
+    older = dict(d, alive={"state": "online", "at": at, "battery_mv": None})
+    assert directory.battery(older)["source"] == "beacon"

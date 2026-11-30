@@ -121,6 +121,21 @@ SNR_NONE, PATH_NONE = 0x80, 0xFF
 # alive plaintext limits
 ALIVE_FLAG_RELAY = 0x10            # relaying is own, on an image that can relay
 ALIVE_MAX_VERSION, ALIVE_MAX_REGION, ALIVE_MAX_NAME = 31, 29, 32
+# The battery (lou-21, byte 31 of the alive's plaintext): 2500 + 20 x b mV, 0 no reading, 255 at
+# 7.6 V or more, a reading under 2520 mV as 1. Older nodes leave the byte 0.
+ALIVE_BATTERY_BASE_MV, ALIVE_BATTERY_STEP_MV = 2500, 20
+
+
+def alive_battery_byte(mv):
+    """The alive's battery byte for a reading in mV (0 or None: no reading)."""
+    if not mv:
+        return 0
+    return max(1, min(255, (mv - ALIVE_BATTERY_BASE_MV) // ALIVE_BATTERY_STEP_MV))
+
+
+def alive_battery_mv(byte):
+    """The reading an alive's battery byte stands for, in mV, or None for no reading."""
+    return None if byte == 0 else ALIVE_BATTERY_BASE_MV + ALIVE_BATTERY_STEP_MV * byte
 
 
 class Mcc3Error(ValueError):
@@ -606,7 +621,7 @@ def open_forward_result(keys, payload):
 # -- alive (mcc/alive/<KEY>, retained) -------------------------------------------------------
 
 ALIVE_FIELDS = ("boot", "sequence", "uptime", "clock", "last_counter", "interval", "flags", "mesh",
-                "fingerprint", "via", "version", "region", "name")
+                "fingerprint", "via", "battery_mv", "version", "region", "name")
 
 
 def _lp(text, limit):
@@ -616,11 +631,12 @@ def _lp(text, limit):
 
 def seal_alive(keys, fields, nonce=None):
     """The node's alive payload (for vectors and tests). `fields` as ALIVE_FIELDS; the
-    fingerprint is 8 hex characters, the region is folded to lower case."""
+    fingerprint is 8 hex characters, the region is folded to lower case; `battery_mv` may be
+    left out (no reading)."""
     f = fields
     plain = (struct.pack("<IIIIII", f["boot"], f["sequence"], f["uptime"], f["clock"], f["last_counter"],
                          f["interval"])
-             + bytes([f["flags"], f["mesh"]]) + bytes.fromhex(f["fingerprint"]) + bytes([f["via"], 0])
+             + bytes([f["flags"], f["mesh"]]) + bytes.fromhex(f["fingerprint"]) + bytes([f["via"], alive_battery_byte(f.get("battery_mv"))])
              + _lp(f["version"], ALIVE_MAX_VERSION) + _lp(f["region"].lower(), ALIVE_MAX_REGION)
              + _lp(f["name"], ALIVE_MAX_NAME))
     nonce = secrets.token_bytes(NONCE_LEN) if nonce is None else nonce
@@ -644,7 +660,7 @@ def open_alive(keys, payload):
         raise Refused("sig-invalid") from None
     out = dict(zip(ALIVE_FIELDS[:6], struct.unpack_from("<IIIIII", p, 0)))
     out.update(flags=p[24], mesh=p[25], fingerprint=p[26:30].hex().upper(), via=p[30],
-               relay=bool(p[24] & ALIVE_FLAG_RELAY))
+               battery_mv=alive_battery_mv(p[31]), relay=bool(p[24] & ALIVE_FLAG_RELAY))
     at = 32
     for name in ("version", "region", "name"):
         n = p[at]

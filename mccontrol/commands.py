@@ -61,6 +61,8 @@ TABLE = (
     _c("get sensors", "reads", read=True),
     _c("get cmd.mesh", "reads", read=True),
     _c("get alive.interval", "reads", read=True),
+    _c("get announce.low", "reads", read=True),
+    _c("get announce.critical", "reads", read=True),
     _c("get", "reads", "text", examples=("get autoreply.hops", "get mqtt1.server", "get path.hash.mode"), read=True),
     # auto-reply
     _c("set autoreply", "auto-reply", "choice", ON_OFF),
@@ -125,6 +127,8 @@ TABLE = (
     _c("neighbor.remove", "node", "text", examples=("<8 or 64 hex of the neighbour>",)),
     _c("powersaving", "node", "choice", ON_OFF),
     _c("gps", "node", "choice", ON_OFF),
+    _c("set announce.low", "node", "text", examples=("3600", "0")),
+    _c("set announce.critical", "node", "text", examples=("3400", "0")),
     _c("set", "node", "text", examples=("set <key> <value>: anything the console takes",)),
 )
 
