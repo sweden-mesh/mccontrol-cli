@@ -136,3 +136,182 @@ def test_refusals(vec):
         with pytest.raises(history.HistoryError) as e:
             decode(r["input"])
         assert str(e.value) == r["outcome"], r["name"]
+
+
+# -- the battery command (W-65i): fetched over MQTT, opened here --------------------------------
+
+import time                                     # noqa: E402
+import types                                    # noqa: E402
+
+from mccontrol import actions, cli, plane, store as _store, transport   # noqa: E402
+
+CMD_SEED = webexport.MCC3_SEEDS["command"]
+CMD_KEY = envelope.public_key_hex(CMD_SEED)
+T0 = 1795000010
+
+
+def _alive_rec(arrival, boot, battery_mv, owner_seed=CMD_SEED):
+    keys = mcc3.node_keys(webexport.MCC3_SEEDS["node"], envelope.public_key_hex(owner_seed))
+    fields = {"boot": boot, "sequence": 1, "uptime": 60, "clock": arrival, "last_counter": 0, "interval": 900,
+              "flags": 0, "mesh": 0, "fingerprint": envelope.public_key_hex(owner_seed)[:8], "via": 0,
+              "battery_mv": battery_mv, "version": "lou-21", "region": "se-jkp", "name": "SE-JKG-MAST"}
+    return history.record(arrival, history.KIND_ALIVE, mcc3.unb64(mcc3.seal_alive(keys, fields)))
+
+
+class HistoryBroker:
+    """Enough of paho for a history request: the command server's answer (`history.answer`, the
+    reference the broker is tested against) to `mcc/hist/<RID>`, on `mcc/h/<RID>`. `mangle(chunks)`
+    changes what is delivered: dropped, reordered or foreign chunks."""
+
+    stored, published, subscribed = {}, [], []
+    mangle = staticmethod(lambda chunks: chunks)
+    budget = None
+
+    def __init__(self, config, seed_hex=None):
+        self.on_connect = self.on_message = self.on_subscribe = None
+
+    def username_pw_set(self, user, password):
+        pass
+
+    def connect(self, *_a, **_k):
+        pass
+
+    def loop_start(self):
+        self.on_connect(self, None, None, types.SimpleNamespace(is_failure=False))
+
+    def subscribe(self, topic, qos=0):
+        HistoryBroker.subscribed.append(topic)
+
+    def publish(self, topic, payload, qos=0, retain=False):
+        HistoryBroker.published.append((topic, payload))
+        if topic.startswith(history.REQUEST_TOPIC_PREFIX):
+            start, keys = history.decode_request(payload)
+            reply = history.REPLY_TOPIC_PREFIX + topic[len(history.REQUEST_TOPIC_PREFIX):]
+            for t, c in self.mangle([(reply, c) for c in history.answer(start, keys, self.stored, budget=self.budget)]):
+                self.on_message(self, None, types.SimpleNamespace(topic=t, payload=c.encode()))
+        return types.SimpleNamespace(wait_for_publish=lambda timeout=0: None)
+
+    def loop_stop(self):
+        pass
+
+    def disconnect(self):
+        pass
+
+
+@pytest.fixture
+def hbroker(monkeypatch, vec):
+    HistoryBroker.published, HistoryBroker.subscribed = [], []
+    HistoryBroker.mangle, HistoryBroker.budget = staticmethod(lambda chunks: chunks), None
+    recs = [bytes.fromhex(r["record"]) for r in vec["records"]]       # alive 3920 mV, announce 3987 mV, offline
+    HistoryBroker.stored = {NODE: [
+        _alive_rec(T0 - 3 * 86400, 6, 3700),                           # older than --days 2: not asked for
+        recs[0], recs[1], recs[2],
+        _alive_rec(T0 + 1800, 9, 3600),                                # boot 9 after 7: a reboot
+        _alive_rec(T0 + 2700, 9, 3600, owner_seed=webexport.MCC3_SEEDS["other_owner"]),   # does not open
+        _alive_rec(T0 + 1900, 9, None),                                # no reading
+        _alive_rec(T0 + 3600, 9, 3800)]}                               # the next hour
+    monkeypatch.setattr(transport, "_client", HistoryBroker)
+    monkeypatch.setattr(transport, "_wait", lambda total, done, answered, progress: None)
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    plane.new_session()
+    yield HistoryBroker
+    plane.new_session()
+    monkeypatch.delenv("TZ")
+    time.tzset()
+
+
+@pytest.fixture
+def hstore(tmp_path):
+    s = _store.Store(tmp_path / "home")
+    s.import_key(CMD_SEED)
+    s.save_config(broker="broker.invalid")
+    s.add_device("Mast", NODE, None)
+    return s
+
+
+def test_battery_asks_for_the_nodes_records_over_mqtt_and_opens_them(hstore, hbroker):
+    h = actions.battery(hstore, hstore.device(NODE[:8]), days=2, now=T0 + 86400)
+    rid = mcc3.reply_topic(plane.session()["rid"]).rsplit("/", 1)[1]
+    assert hbroker.subscribed == [f"mcc/h/{rid}"]                             # the exact reply topic, nothing else
+    assert hbroker.published == [(f"mcc/hist/{rid}", history.encode_request(T0 - 86400, [NODE]))]
+    assert (h["state"], h["unopened"], h["start"]) == ("complete", 1, T0 - 86400)
+    assert [(p["at"] - T0, p["kind"], p["battery_mv"], p["boot"], p["reboot"]) for p in h["points"]] == [
+        (0, "alive", 3920, 3, False),
+        (60, "announce", 3987, 7, True),                               # the vectors' boot 3, then 7
+        (900, "offline", None, None, False),
+        (1800, "alive", 3600, 9, True),
+        (1900, "alive", None, 9, False),
+        (3600, "alive", 3800, 9, False)]
+    assert h["points"][1]["version"] == "lou-21-arrc"
+    # the S of the node, cached for the next time as discovery does
+    assert hstore.ecdh_cache()[NODE] == mcc3.shared_secret(CMD_SEED, NODE).hex()
+
+
+def test_battery_lines_are_a_table_by_hour_and_a_sparkline(hstore, hbroker):
+    lines = actions.battery(hstore, hstore.device(NODE[:8]), days=2, now=T0 + 86400)["lines"]
+    when = time.strftime("%Y-%m-%d %H:00", time.gmtime(T0))
+    assert lines[0].startswith("Mast: 6 points since ")
+    assert lines[1] == "1 records did not open with your key (another owner's, or from before a rekey)"
+    assert lines[2] == "3.60 V ▁█ 3.80 V"                         # each hour's last reading
+    assert lines[4].split() == ["when", "points", "min", "V", "max", "V", "last", "V", "reboots", "offline"]
+    assert lines[5].split()[2:] == ["5", "3.60", "3.99", "3.60", "2", "1"] and lines[5].startswith(when)
+    assert lines[6].split()[2:] == ["1", "3.80", "3.80", "3.80", "0", "0"]
+    by_day = actions.battery(hstore, hstore.device(NODE[:8]), days=7, now=T0 + 86400)["lines"]
+    assert [l.split()[0] for l in by_day[5:]] == [time.strftime("%Y-%m-%d", time.gmtime(T0 - 3 * 86400)),
+                                                  time.strftime("%Y-%m-%d", time.gmtime(T0))]
+
+
+def test_battery_assembles_chunks_in_any_order_and_says_what_is_missing(hstore, hbroker):
+    many = {NODE: [_alive_rec(T0 + i, 7, 3000 + 20 * i) for i in range(130)]}           # 3 chunks: 62, 62, 6
+    hbroker.stored = many
+    stray = history.encode_chunk(0, history.FLAG_LAST, NODE, [history.record(T0, history.KIND_OFFLINE)])
+    hbroker.mangle = staticmethod(lambda cs: [("mcc/h/someone-else", stray)] + cs[::-1])   # another login's first
+    h = actions.battery(hstore, hstore.device(NODE[:8]), days=1, now=T0 + 3600)
+    assert h["state"] == "complete" and [p["battery_mv"] for p in h["points"]] == [3000 + 20 * i for i in range(130)]
+    hbroker.mangle = staticmethod(lambda cs: cs[:1] + cs[2:])                       # the middle chunk lost
+    h = actions.battery(hstore, hstore.device(NODE[:8]), days=1, now=T0 + 3600)
+    assert h["state"] == "partial" and "not every part" in h["lines"][1]
+    hbroker.mangle = staticmethod(lambda cs: cs[:2])                                # the last chunk lost
+    assert actions.battery(hstore, hstore.device(NODE[:8]), days=1, now=T0 + 3600)["state"] == "partial"
+    hbroker.mangle = staticmethod(lambda cs: [])                                    # no server side yet
+    h = actions.battery(hstore, hstore.device(NODE[:8]), days=1, now=T0 + 3600)
+    assert (h["state"], h["points"]) == ("silent", []) and "did not answer" in h["lines"][1]
+    hbroker.mangle = staticmethod(lambda cs: cs)
+    hbroker.budget = 2 * len(history.encode_chunk(0, 0, NODE, [many[NODE][0]] * 62))  # the hourly cap: 2 of 3
+    h = actions.battery(hstore, hstore.device(NODE[:8]), days=1, now=T0 + 3600)
+    assert (h["state"], len(h["points"])) == ("cut", 124) and "cap" in h["lines"][1]
+
+
+def test_battery_needs_the_whole_key_and_sends_nothing_to_a_node(hstore, hbroker):
+    hstore.add_device("Old", "A1B2C3D4", "JKG")
+    with pytest.raises(envelope.EnvelopeError, match="whole public key"):
+        actions.battery(hstore, hstore.device("A1B2C3D4"))
+    actions.battery(hstore, hstore.device(NODE[:8]))
+    assert all(t.startswith("mcc/hist/") for t, _p in hbroker.published)
+
+
+def test_battery_through_the_api_and_the_command_line(hstore, hbroker, tmp_path, monkeypatch, capsys):
+    from mccontrol.api import serve, stop
+    from test_api import call, run
+    hstore.add_device("Old", "A1B2C3D4", "JKG")
+    server, url = serve(hstore)
+    try:
+        job = run(url, "battery", {"device": "mast", "days": 400})
+        assert job["status"] == "done" and job["result"]["state"] == "complete" and len(job["result"]["points"]) == 7
+        assert job["cancellable"]
+        for body, why in [({"device": "old"}, "whole public key"), ({"device": "mast", "days": 401}, "1 to 400"),
+                          ({"device": "mast", "days": 0}, "1 to 400"), ({"device": "mast", "days": True}, "1 to 400"),
+                          ({}, "device is required")]:
+            status, err = call(url, "POST", "/jobs/battery", body)
+            assert status == 400 and why in err["error"]["message"], body
+        assert call(url, "POST", "/jobs/battery", {"device": "nobody"})[0] == 404
+    finally:
+        stop(server)
+    monkeypatch.setenv("MCCONTROL_HOME", str(hstore.root))
+    assert cli.main(["battery", "mast", "--days", "400"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("Mast: 7 points since ") and "reboots" in out
+    hbroker.mangle = staticmethod(lambda cs: [])
+    assert cli.main(["battery", "mast"]) == 1
+    assert "did not answer" in capsys.readouterr().out

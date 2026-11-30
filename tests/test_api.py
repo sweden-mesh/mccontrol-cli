@@ -196,6 +196,8 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     assert tested["ok"] is False and tested["broker"] == "127.0.0.1" and tested["at"]
     status, body = call(url, "POST", "/jobs/firstkey", {"device": "meadow", "password": "pw-not-echoed"})
     assert status == 400 and "pw-not-echoed" not in json.dumps(body)     # no companion: refused, no job
+    status, body = call(url, "POST", "/jobs/battery", {"device": "meadow"})
+    assert status == 400 and "whole public key" in body["error"]["message"]   # no whole key: refused, no job
     jobs = call(url, "GET", "/jobs")[1]["jobs"]
     assert jobs[0]["verb"] == "test" and len(jobs) == 8
     assert {j["verb"] for j in jobs if not j["cancellable"]} == {"test", "register"}

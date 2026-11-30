@@ -15,6 +15,7 @@
     mccontrol group create|delete|add|remove <group> [device...]
     mccontrol group send <group> <command...>   each member in turn, on its own topic
     mccontrol history <device>
+    mccontrol battery <device> [--days N]   its battery history, from the command server
     mccontrol discover [--add]     your nodes, wherever they are, from their alive messages
     mccontrol discover <region>    lou-19 and older: the old read broadcast to an IATA region
     mccontrol book [show|sync|on|off]   your node list, kept sealed on the command server
@@ -133,6 +134,15 @@ def build_parser():
     sts.add_argument("--range", default="24h", choices=("24h", "48h", "168h"))
     sts.add_argument("--interval", default="6h", choices=("1h", "6h", "24h"))
     sts.add_argument("--live", action="store_true", help="send 'get stats' first (one command slot) and show it above Beacon's")
+    bt = sub.add_parser("battery", help="a node's battery history: what the command server kept of its alive messages "
+                                        "and announces, opened with your key",
+                        description="A node's battery history, fetched over MQTT from the command server, which "
+                                    "keeps every node's sealed alive messages and announces with the time each "
+                                    "arrived. It cannot open them; mccontrol opens them with your key. There is no "
+                                    "opt-out: the server cannot tell an owner from anyone else. The server side is "
+                                    "built but not yet deployed; until it is, the command server does not answer.")
+    bt.add_argument("device")
+    bt.add_argument("--days", type=int, default=7, help="how far back, 1 to 400 (default 7)")
     fl = sub.add_parser("fleet", help="battery and last-seen for every device, refreshed from Beacon")
     fl.add_argument("device", nargs="*", help="only these devices (default: all)")
     rf = sub.add_parser("refresh", help="read name and version from devices over the control plane")
@@ -605,6 +615,15 @@ def _stats(api, args):
     return 0
 
 
+def _battery(api, args):
+    device = _device(api, args.device)
+    job = _job(api, api.start_battery(device["node"], days=args.days))
+    if job is None:
+        return 130
+    print("\n".join(job["result"]["lines"]))
+    return 0 if job["result"]["state"] == "complete" else 1
+
+
 def _fleet(api, args):
     devices = [_device(api, ref) for ref in args.device] if args.device else api.devices(sort="added")["devices"]
     updated = failed = 0
@@ -814,7 +833,7 @@ def _firstkey(api, args):
 COMMANDS = {"keygen": _keygen, "key": _key, "config": _config, "add": _add, "devices": _devices,
             "remove": _remove, "send": _send, "groups": _groups, "group": _group, "regions": _regions, "history": _history,
             "discover": _discover, "test": _test, "help": _help, "alt": _alt, "shortcuts": _shortcuts,
-            "run": _run, "sets": _sets, "stats": _stats, "register": _register, "fleet": _fleet, "refresh": _refresh, "commands": _commands, "reads": _reads,
+            "run": _run, "sets": _sets, "stats": _stats, "battery": _battery, "register": _register, "fleet": _fleet, "refresh": _refresh, "commands": _commands, "reads": _reads,
             "firstkey": _firstkey, "book": _book}
 
 if __name__ == "__main__":

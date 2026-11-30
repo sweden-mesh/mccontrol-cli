@@ -19,7 +19,7 @@ import contextlib
 import threading
 import time
 
-from . import book, envelope, mcc3, transport
+from . import book, envelope, history, mcc3, transport
 
 _session = None
 _session_lock = threading.Lock()
@@ -381,3 +381,73 @@ def write_book(config, seed_hex, payload, client_factory=None, store=None):
         info = client.publish(topic, payload, qos=1, retain=True)
         info.wait_for_publish(timeout=10)
     return topic
+
+
+# -- the sealed history on the command server (W-65) ------------------------------------------
+
+HISTORY_WAIT_SECS = 30.0        # a whole answer for one key is at most about 115 chunks
+
+
+def fetch_history(config, keys, start, wait_secs=HISTORY_WAIT_SECS, progress=None, client_factory=None, store=None):
+    """Ask the command server for what it kept of `keys` since `start` (Unix seconds): the request
+    on `mcc/hist/<RID>`, the answer in chunks on `mcc/h/<RID>`, which the server sends to this
+    login only. Returns `({KEY: [194-byte records, oldest first]}, state)`, unopened; `state` is
+    `complete`, `cut` (the server's cap stopped it: ask again later for the rest), `partial`
+    (the last chunk, or one before it, did not come within `wait_secs`) or `silent` (no chunk came). Nothing is sent to a node."""
+    s = session()
+    payload = history.encode_request(start, keys)
+    reply = history.reply_topic(s["rid"])
+    chunks = {}
+    done = threading.Event()
+
+    def complete():
+        last = [n for n, c in chunks.items() if c["last"]]
+        return bool(last) and all(n in chunks for n in range(min(last)))
+
+    def on_message(_c, _u, msg):
+        if msg.topic != reply:
+            return
+        try:
+            c = history.decode_chunk(msg.payload)
+        except history.HistoryError:
+            return                      # not a chunk: nothing of ours
+        chunks.setdefault(c["number"], c)
+        if complete():
+            done.set()
+
+    with _connection(config, client_factory, store) as client:
+        client.on_message = on_message
+        client.subscribe(reply, qos=1)
+        info = client.publish(history.request_topic(s["rid"]), payload, qos=1)
+        info.wait_for_publish(timeout=10)
+        transport._wait(wait_secs, done.is_set, lambda: sorted({c["key"] for c in chunks.values()}), progress)
+    got = {}
+    end = min((n for n, c in chunks.items() if c["last"]), default=None)
+    for n in sorted(chunks):
+        if end is not None and n > end:
+            break
+        if chunks[n]["records"]:
+            got.setdefault(chunks[n]["key"], []).extend(chunks[n]["records"])
+    state = "silent" if not chunks else "partial" if not complete() else ("cut" if chunks[end]["cut"] else "complete")
+    return got, state
+
+
+def open_record(seed_hex, cache, key, raw):
+    """One history record opened as its live message would be: `(arrival, kind, state, fields)`,
+    kind `alive`, `announce` or `offline`, state as `open_alive`'s (`ours`, `empty` for offline,
+    `foreign` for one that does not open). An alive goes through `open_alive`; an announce
+    through the owner tag, the node's signature and K_malive. `cache` as `open_alive`'s."""
+    r = history.parse_record(raw)
+    if r["kind"] == history.KIND_OFFLINE:
+        return r["arrival"], "offline", "empty", None
+    if r["kind"] == history.KIND_ALIVE:
+        state, fields = open_alive(seed_hex, cache, key, r["payload"])
+        return r["arrival"], "alive", state, fields
+    if cache.get(key) is None:
+        cache[key] = mcc3.shared_secret(seed_hex, key).hex()
+    try:
+        fields = mcc3.open_signed_announce(mcc3.malive_key(bytes.fromhex(cache[key]), key),
+                                           envelope.public_key_hex(seed_hex), r["payload"])
+    except (mcc3.Refused, mcc3.Mcc3Error):
+        return r["arrival"], "announce", "foreign", None
+    return r["arrival"], "announce", "ours", fields

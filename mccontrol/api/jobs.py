@@ -23,7 +23,7 @@ KEEP = 200                              # finished jobs remembered for GET /jobs
 # discovery stops its listening and the regions left, but not the name read after it.
 CANCELLABLE = {"send": True, "run-set": True, "discover": True, "refresh-names": True, "refresh-fleet": True,
                "statistics": True, "test": False, "register": False,
-               "firstkey": False, "book-sync": False}
+               "firstkey": False, "book-sync": False, "battery": True}
 _order = itertools.count()
 _HEX64 = re.compile(r"[0-9A-Fa-f]{64}")
 
@@ -577,6 +577,29 @@ def start_statistics(ctx, _p, _q, body):
     return 202, ctx.jobs.start("statistics", work).snapshot()
 
 
+def start_battery(ctx, _p, _q, body):
+    """A node's battery history from the command server's sealed history (W-65), fetched over
+    MQTT and opened here; the server sends the answer to this login only."""
+    if not isinstance(body.get("device"), str):
+        raise bad("device is required")
+    d = device_of(ctx, body["device"])
+    days = body.get("days", 7)
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= actions.BATTERY_MAX_DAYS:
+        raise bad(f"days is a whole number from 1 to {actions.BATTERY_MAX_DAYS}")
+    if not _HEX64.fullmatch(d.get("key") or ""):
+        raise ApiError(400, "refused", "the node's whole public key is needed: add it with its 64-hex key first")
+    ctx.store.seed()
+    store = ctx.store
+
+    def work(job):
+        job.update(text=f"asking the command server for {days} days of {_label(d)}")
+        result = actions.battery(store, d, days, progress=ticker(job, lambda n: "answered" if n else "waiting for the history"))
+        job.update(text=f"{len(result['points'])} points")
+        return result
+
+    return 202, ctx.jobs.start("battery", work).snapshot()
+
+
 def _broker_asked(ctx, body):
     """The broker a test or a registration is for: `broker` by name, or `region`'s; None
     when neither is given."""
@@ -720,6 +743,7 @@ TABLE = [
     ("POST", "/jobs/refresh-names", start_refresh_names),
     ("POST", "/jobs/refresh-fleet", start_refresh_fleet),
     ("POST", "/jobs/statistics", start_statistics),
+    ("POST", "/jobs/battery", start_battery),
     ("POST", "/jobs/test", start_test),
     ("POST", "/jobs/register", start_register),
     ("POST", "/jobs/book-sync", start_book_sync),

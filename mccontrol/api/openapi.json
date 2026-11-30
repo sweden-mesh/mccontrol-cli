@@ -1787,6 +1787,44 @@
     }
    }
   },
+  "/jobs/battery": {
+   "post": {
+    "operationId": "start_battery",
+    "summary": "A node's battery history from the command server's sealed history (W-65), fetched over MQTT and opened with your key",
+    "description": "The request goes on mcc/hist/<RID> and the answer comes in chunks on mcc/h/<RID>, sent to this login only. The server keeps every node's sealed alive messages and announces with their arrival time, unread; there is no opt-out. Nothing is sent to the node. Refused (400) when the device has no whole key.",
+    "responses": {
+     "202": {
+      "description": "Accepted: the job is running",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatteryJob"
+       }
+      }
+     }
+    },
+    "x-result-schema": {
+     "$ref": "#/components/schemas/BatteryResult"
+    }
+   }
+  },
   "/jobs/test": {
    "post": {
     "operationId": "start_test",
@@ -3689,7 +3727,8 @@
        "test",
        "register",
        "firstkey",
-       "book-sync"
+       "book-sync",
+       "battery"
       ]
      },
      "status": {
@@ -4336,6 +4375,128 @@
      "lines",
      "sample",
      "points"
+    ]
+   },
+   "BatteryJob": {
+    "type": "object",
+    "properties": {
+     "device": {
+      "type": "string"
+     },
+     "days": {
+      "type": "integer",
+      "description": "how far back, 1 to 400 (default 7)"
+     }
+    },
+    "example": {
+     "device": "Meadow",
+     "days": 7
+    },
+    "required": [
+     "device"
+    ]
+   },
+   "BatteryPoint": {
+    "type": "object",
+    "properties": {
+     "at": {
+      "type": "integer",
+      "description": "when the server received it, Unix seconds by the server's clock"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "alive",
+       "announce",
+       "offline"
+      ]
+     },
+     "battery_mv": {
+      "type": "integer",
+      "nullable": true,
+      "description": "null for an offline mark or a node that sends no reading (lou-20)"
+     },
+     "boot": {
+      "type": "integer",
+      "nullable": true
+     },
+     "uptime": {
+      "type": "integer",
+      "nullable": true
+     },
+     "version": {
+      "type": "string",
+      "nullable": true
+     },
+     "reboot": {
+      "type": "boolean",
+      "description": "the boot count changed since the point before"
+     }
+    },
+    "required": [
+     "at",
+     "kind",
+     "battery_mv",
+     "boot",
+     "uptime",
+     "version",
+     "reboot"
+    ]
+   },
+   "BatteryResult": {
+    "type": "object",
+    "properties": {
+     "node": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "days": {
+      "type": "integer"
+     },
+     "start": {
+      "type": "integer",
+      "description": "the request's start, Unix seconds"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "complete",
+       "cut",
+       "partial",
+       "silent"
+      ],
+      "description": "cut: the server's cap stopped the answer; partial: not every chunk came in time; silent: no answer at all"
+     },
+     "unopened": {
+      "type": "integer",
+      "description": "records that did not open with your key"
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/BatteryPoint"
+      },
+      "description": "oldest first"
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the text table and the sparkline"
+     }
+    },
+    "required": [
+     "node",
+     "name",
+     "days",
+     "start",
+     "state",
+     "unopened",
+     "points",
+     "lines"
     ]
    },
    "TestResult": {
