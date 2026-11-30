@@ -109,16 +109,16 @@ def test_a_result_says_how_far_it_can_be_trusted():
     assert fmt.signature({"ok": True, "code": 0, "verified": None}) == "unverified result"
     assert fmt.signature({"ok": False, "code": 0, "verified": False}) == "BAD SIGNATURE"
     assert fmt.signature({"ok": None, "code": None, "verified": None}) == "-"
-    row = fmt.outcome_row({"name": "Gisebo", "node": "4AC61A7F", "ok": True, "code": 0, "verified": True, "line": "> * F [signed]"})
-    assert row.startswith("Gisebo") and "verified" in row and row.endswith("> * F [signed]")
+    row = fmt.outcome_row({"name": "Meadow", "node": "A1B2C3D4", "ok": True, "code": 0, "verified": True, "line": "> * F [signed]"})
+    assert row.startswith("Meadow") and "verified" in row and row.endswith("> * F [signed]")
 
 
 def test_a_send_is_to_one_region():
-    one = [{"name": "Gisebo", "node": "4AC61A7F", "region": "JKG"}]
-    two = one + [{"name": "", "node": "65C1D12C", "region": "jkg"}]
-    assert fmt.target_line(one) == ("Gisebo  (4AC61A7F, JKG)", None)
+    one = [{"name": "Meadow", "node": "A1B2C3D4", "region": "JKG"}]
+    two = one + [{"name": "", "node": "9E8F7A6B", "region": "jkg"}]
+    assert fmt.target_line(one) == ("Meadow  (A1B2C3D4, JKG)", None)
     assert fmt.target_line(two) == ("2 tagged devices in JKG", None)
-    line, why = fmt.target_line(two + [{"name": "Far", "node": "FD700369", "region": "GOT"}])
+    line, why = fmt.target_line(two + [{"name": "Far", "node": "C4D5E6F7", "region": "GOT"}])
     assert line is None and "more than one region" in why
     assert fmt.target_line([])[0] is None
 
@@ -161,7 +161,7 @@ def test_the_small_pieces():
 
 
 def test_a_found_node_says_what_it_is_known_as_here_even_unnamed():
-    e = {"node": "65C1D12C", "region": "JKG", "name": "", "outcome": "> on", "known_as": ""}
+    e = {"node": "9E8F7A6B", "region": "JKG", "name": "", "outcome": "> on", "known_as": ""}
     assert fmt.found_row(e).endswith("= (unnamed)")
     assert "= " not in fmt.found_row(dict(e, known_as=None))
 
@@ -193,9 +193,9 @@ def test_work_with_devices_shows_the_directory_and_1_tags_rows(api):
     assert "Work with Devices" in text and "Type options, press Enter." in text
     assert "1=Tag/untag" in text and "7=Commands" in text and "11=Name and version" in text
     assert re.search(r"Opt\s+Name\s+Node\s+Reg\s+Sent", text)
-    assert "Gisebo" in text and "(unnamed)" in text and "FD700369" in text and "GOT" in text
+    assert "Meadow" in text and "(unnamed)" in text and "C4D5E6F7" in text and "GOT" in text
     assert "2 of 3 tagged, by name" in text
-    assert server.ctx.tags == {"4AC61A7F", "65C1D12C"}
+    assert server.ctx.tags == {"A1B2C3D4", "9E8F7A6B"}
     assert "F6=Discover" in text and "F11=Sort" in text
 
 
@@ -204,7 +204,7 @@ def test_f11_sorts_and_the_command_line_tags_inverts_and_sorts(api):
     text = walk(api, [(b"1\r", 0.8), (F[11], 0.6), (b"tag GOT\r", 0.6), (b"invert\r", 0.6), (b"sort version\r", 0.6),
                       (b"frobnicate\r", 0.6)])
     assert "Sorted by region." in text and "by version" in text
-    assert server.ctx.tags == {"4AC61A7F", "65C1D12C"}           # GOT tagged, then inverted
+    assert server.ctx.tags == {"A1B2C3D4", "9E8F7A6B"}           # GOT tagged, then inverted
     assert "Command frobnicate is not valid here." in text
 
 
@@ -212,12 +212,12 @@ def test_9_sends_to_the_rows_and_the_results_show_each_answer_with_its_signature
     _server, _url, store = api
     text = walk(api, [(b"1\r", 0.8), (DOWN, 0.2), (b"9", 0.1), (DOWN, 0.2), (b"9\r", 0.8), (DOWN, 0.2),
                       (b"region\r", 1.2), (b"5\r", 0.6)])
-    assert "Send a Command" in text and "Gisebo, 65C1D12C" in text
+    assert "Send a Command" in text and "Meadow, 9E8F7A6B" in text
     assert "Command Results" in text and "2 tagged devices in JKG" in text and "2 of 2 answered." in text
-    assert re.search(r"Gisebo\s+unverified result\s+> \* F", text)
+    assert re.search(r"Meadow\s+unverified result\s+> \* F", text)
     assert "refused: not-allowed" in text
     assert "Display Result" in text and "Reply:" in text
-    assert sent(store, "4AC61A7F") == ["region"] and sent(store, "65C1D12C") == ["region"]
+    assert sent(store, "A1B2C3D4") == ["region"] and sent(store, "9E8F7A6B") == ["region"]
 
 
 def test_a_signed_answer_is_verified_and_a_forged_one_is_said_to_be(api, monkeypatch):
@@ -226,29 +226,29 @@ def test_a_signed_answer_is_verified_and_a_forged_one_is_said_to_be(api, monkeyp
     def signed(*a):
         answers = real(*a)
         for node, r in (answers or {}).items():
-            r.verified = node == "4AC61A7F"
+            r.verified = node == "A1B2C3D4"
         return answers
     monkeypatch.setattr(transport, "_fake", signed)
-    text = walk(api, [(b"send Gisebo region\r", 1.2), (F[3], 0.4), (b"send 65C1D12C ver\r", 1.2)])
-    assert re.search(r"Gisebo\s+verified\s+> \* F \[signed\]", text)
-    assert re.search(r"65C1D12C\s+BAD SIGNATURE\s+BAD SIGNATURE", text)
+    text = walk(api, [(b"send Meadow region\r", 1.2), (F[3], 0.4), (b"send 9E8F7A6B ver\r", 1.2)])
+    assert re.search(r"Meadow\s+verified\s+> \* F \[signed\]", text)
+    assert re.search(r"9E8F7A6B\s+BAD SIGNATURE\s+BAD SIGNATURE", text)
 
 
 def test_a_command_that_takes_something_away_asks_first_and_f12_sends_nothing(api):
     _server, _url, store = api
-    text = walk(api, [(b"send Gisebo region denyf *\r", 0.8), (F[12], 0.6), (b"send Gisebo region denyf *\r", 0.8),
+    text = walk(api, [(b"send Meadow region denyf *\r", 0.8), (F[12], 0.6), (b"send Meadow region denyf *\r", 0.8),
                       (b"\r", 1.0)])
     assert "Confirm Command" in text and "stops this repeater forwarding every message" in text
-    assert "To:  Gisebo  (4AC61A7F, JKG)" in text
+    assert "To:  Meadow  (A1B2C3D4, JKG)" in text
     assert "Nothing was sent." in text
-    assert sent(store, "4AC61A7F") == ["region denyf *"]          # once: after the second confirm
+    assert sent(store, "A1B2C3D4") == ["region denyf *"]          # once: after the second confirm
 
 
 def test_a_command_the_node_would_refuse_is_not_sent_and_the_reason_is_said(api):
     _server, _url, store = api
     text = walk(api, [(b"send Far set repeat off\r", 0.8)])
     assert "Not sent: the node would refuse 'set repeat off': denied" in text
-    assert sent(store, "FD700369") == []
+    assert sent(store, "C4D5E6F7") == []
 
 
 def test_tags_across_two_regions_are_refused(api):
@@ -264,11 +264,11 @@ def test_3_sends_to_every_node_in_a_region_and_12_shows_the_broadcast(api):
     assert "Display Command History" in text and "JKG*   | > region put se-jkp *" in text
     assert "| < 2 of 2 answered" in text
     assert [l["command"] for l in store.history(None)] == ["region put se-jkp *"]
-    assert sent(store, "FD700369") == []                          # Far is in GOT
+    assert sent(store, "C4D5E6F7") == []                          # Far is in GOT
 
 
 def _far_on(store, tag):
-    store.update_device("FD700369", ver=f"esp32s3-v1.17.1-{tag}-observer-2c079ed7")
+    store.update_device("C4D5E6F7", ver=f"esp32s3-v1.17.1-{tag}-observer-2c079ed7")
 
 
 def test_7_lists_the_commands_and_greys_what_the_firmware_does_not_admit(api):
@@ -279,7 +279,7 @@ def test_7_lists_the_commands_and_greys_what_the_firmware_does_not_admit(api):
     assert "94 greyed: need a newer build; this device reports unknown" in text
     assert re.search(r"get stats\s+needs ar-11", text) and re.search(r"get autoreply\s+yes", text)
     assert "get stats: needs ar-11; not sent." in text
-    assert sent(store, "FD700369") == []
+    assert sent(store, "C4D5E6F7") == []
     # the greyed row reaches the terminal in another colour than an admitted one
     before = lambda i: "".join(re.findall(r"\x1b\[[0-9;]*m", raw[max(0, i - 40):i]))
     assert before(raw.index("get autoreply")) != before(raw.index("get stats"))
@@ -288,46 +288,46 @@ def test_7_lists_the_commands_and_greys_what_the_firmware_does_not_admit(api):
 def test_a_bare_command_from_the_list_is_sent_at_once(api):
     _server, _url, store = api
     _far_on(store, "lou-19-arrc")
-    api[0].ctx.script["FD700369|ver"] = [0, "> esp32s3-v1.17.1-ar-11"]
+    api[0].ctx.script["C4D5E6F7|ver"] = [0, "> esp32s3-v1.17.1-ar-11"]
     text = walk(api, [(b"1\r", 0.8), (b"7\r", 0.8), (b"ver\r", 0.6), (b"1\r", 1.2)])
     assert "34 greyed: need a newer build; this device reports lou-19" in text    # the relay switch, get sensors, get cmd.mesh and get alive.interval are lou-20's, get relay.guest and the four announce.*, advert, advert.zerohop and the 22 of upkeep, retx, clock.mesh and filter lou-21's
     assert "Command Results" in text and "> esp32s3-v1.17.1-ar-11" in text
-    assert sent(store, "FD700369") == ["ver"]
+    assert sent(store, "C4D5E6F7") == ["ver"]
 
 
 def test_a_choice_is_asked_as_numbered_values_and_its_caution_confirmed(api):
     _server, _url, store = api
     _far_on(store, "ar-11")
-    api[0].ctx.script["FD700369|set autoreply off"] = [0, "OK"]
+    api[0].ctx.script["C4D5E6F7|set autoreply off"] = [0, "OK"]
     text = walk(api, [(b"1\r", 0.8), (b"7\r", 0.8), (b"set autoreply\r", 0.6), (b"1\r", 0.6), (DOWN, 0.2), (b"1\r", 0.8),
                       (b"\r", 1.2)])
     assert "Select Value" in text and "set autoreply <value>" in text
     assert "stops this repeater answering test requests" in text
     assert "Command  . :  set autoreply off" in text and "1 of 1 answered." in text
-    assert sent(store, "FD700369") == ["set autoreply off"]
+    assert sent(store, "C4D5E6F7") == ["set autoreply off"]
 
 
 def test_a_text_parameter_shows_examples_and_f12_backs_out(api):
     _server, _url, store = api
     _far_on(store, "ar-11")
-    api[0].ctx.script["FD700369|region put se-jkp *"] = [0, "OK"]
+    api[0].ctx.script["C4D5E6F7|region put se-jkp *"] = [0, "OK"]
     text = walk(api, [(b"1\r", 0.8), (b"7\r", 0.8), (b"region put\r", 0.6), (b"1\r", 0.6), (F[12], 0.4),
                       (b"1\r", 0.6), (b"se-jkp *\r", 1.2)])
     assert "Specify Value" in text and "Examples:  se-jkp *   se-jkp-mul se-jkp" in text
-    assert sent(store, "FD700369") == ["region put se-jkp *"]        # the first prompt sent nothing
+    assert sent(store, "C4D5E6F7") == ["region put se-jkp *"]        # the first prompt sent nothing
 
 
 def test_5_displays_the_device_and_its_history_and_8_its_facts(api):
     _server, _url, store = api
-    api[0].ctx.script["FD700369|ver"] = [0, "> v1.17.1-ar-10"]
+    api[0].ctx.script["C4D5E6F7|ver"] = [0, "> v1.17.1-ar-10"]
     text = walk(api, [(b"send Far ver\r", 1.2), (F[3], 0.4), (b"1\r", 0.8), (b"5\r", 0.8), (b"5\r", 0.6), (F[3], 0.4),
                       (F[3], 0.4), (b"8\r", 0.8), (b"1\r", 1.2), (F[3], 0.4)])
-    assert "Display Device" in text and "Node . . . . :  FD700369" in text and "Region . . :  GOT" in text
+    assert "Display Device" in text and "Node . . . . :  C4D5E6F7" in text and "Region . . :  GOT" in text
     assert re.search(r"\d\d\d\d-\d\d-\d\d \d\d:\d\d\s+ver\s+> v1\.17\.1-ar-10", text)
     assert "Display History Entry" in text and "Topic  . . :" in text
     assert "Display Device Facts" in text and "1=Read again" in text
     assert re.search(r"firmware\s+v1\.17\.1-ar-10\s+now\s+unsigned", text)       # the scripted broker answers r1
-    assert sent(store, "FD700369") == ["ver", "ver"]                 # the send, then the read again
+    assert sent(store, "C4D5E6F7") == ["ver", "ver"]                 # the send, then the read again
 
 
 def test_2_changes_a_device_and_4_forgets_one_after_a_confirm(api):
@@ -337,15 +337,15 @@ def test_2_changes_a_device_and_4_forgets_one_after_a_confirm(api):
     assert "Change Device" in text and "Saved." in text
     assert "Confirm Forget of Device" in text and "Nothing is sent to it" in text and "Forgotten." in text
     names = {d["node"]: d["name"] for d in store.devices()}
-    assert names == {"FD700369": "Near", "4AC61A7F": "Gisebo"}         # the cursor stayed on Near; the row under it went
+    assert names == {"C4D5E6F7": "Near", "A1B2C3D4": "Meadow"}         # the cursor stayed on Near; the row under it went
 
 
 def test_6_shows_statistics_live_then_from_beacon(api, monkeypatch):
     from conftest import BEACON_FAKE
     monkeypatch.setenv("MCCONTROL_FAKE_BEACON", BEACON_FAKE)
-    api[0].ctx.script["4AC61A7F|get stats"] = [0, "> batt=4100mV up=99s noise=-120"]
+    api[0].ctx.script["A1B2C3D4|get stats"] = [0, "> batt=4100mV up=99s noise=-120"]
     text = walk(api, [(b"1\r", 0.8), (DOWN, 0.2), (b"6\r", 1.5), (F[10], 1.5)], rows=40)
-    assert "Statistics: Gisebo" in text and "4100 mV" in text
+    assert "Statistics: Meadow" in text and "4100 mV" in text
     assert "Beacon: sampled" in text and "4261 mV" in text
     assert "last 24h" in text and "last 48h" in text and "F11=7 days" in text
 
@@ -357,11 +357,11 @@ def test_11_reads_names_and_versions_and_f7_refreshes_the_tagged_from_beacon(api
     text = walk(api, [(b"1\r", 0.8), (DOWN, 0.2), (DOWN, 0.2), (b"11\r", 1.5), (F[3], 0.4), (UP, 0.2), (b"1\r", 0.6),
                       (F[7], 1.0)], cols=100)
     assert "Names and Versions" in text and "1 of 1 gave a version; 1 named." in text
-    assert "SE-JKG-Vaster-65c1" in text and "ar-10 1.17.1" in text
+    assert "SE-JKG-Valley-9e8f" in text and "ar-10 1.17.1" in text
     assert "Refreshed 1 of 1 from Beacon." in text
     devs = {d["node"]: d for d in store.devices()}
-    assert devs["65C1D12C"]["name"] == "SE-JKG-Vaster-65c1"
-    assert devs["4AC61A7F"]["fleet"]["battery_mv"] == 4261 and "fleet" not in devs["FD700369"]   # the tagged one only
+    assert devs["9E8F7A6B"]["name"] == "SE-JKG-Valley-9e8f"
+    assert devs["A1B2C3D4"]["fleet"]["battery_mv"] == 4261 and "fleet" not in devs["C4D5E6F7"]   # the tagged one only
 
 
 def test_5_finds_your_nodes_from_alive_with_no_region_asked_or_shown(api, monkeypatch):
@@ -369,26 +369,26 @@ def test_5_finds_your_nodes_from_alive_with_no_region_asked_or_shown(api, monkey
     _server, _url, store = api
     key = "4FD099CC" + "A" * 56
     monkeypatch.setattr(actions, "discover_alive", lambda _store, **_k: [
-        {"node": key[:8], "key": key, "name": "SE-JKG-LOUTEST", "version": "lou-20", "state": "online",
+        {"node": key[:8], "key": key, "name": "SE-JKG-MAST", "version": "lou-20", "state": "online",
          "known_as": None, "added": False, "alive": {"state": "online", "region": "se-jkp"}}])
     text = walk(api, [(b"5\r", 1.5), (F[6], 0.8)])
     assert "Discover Devices" not in text and "Found: 1" in text and "Found in" not in text
     assert "Reg " not in text and "se-jkp" not in text
-    assert re.search(r"4FD099CC\s+SE-JKG-LOUTEST", text) and "1 device(s) remembered." in text
+    assert re.search(r"4FD099CC\s+SE-JKG-MAST", text) and "1 device(s) remembered." in text
     d = store.device("4FD099CC")
-    assert d["name"] == "SE-JKG-LOUTEST" and d["key"] == key and d["region"] == ""
+    assert d["name"] == "SE-JKG-MAST" and d["key"] == key and d["region"] == ""
 
 
 def test_discover_jkg_asks_a_region_1_adds_one_with_a_name_and_f6_adds_the_rest(api):
     _server, _url, store = api
-    api[0].ctx.script["13B58595"] = [17, ""]
-    text = walk(api, [(b"discover JKG\r", 1.5), (b"1\r", 0.6), (b"Torpa\r", 0.8), (F[6], 0.8)])
+    api[0].ctx.script["1D5E6F7A"] = [17, ""]
+    text = walk(api, [(b"discover JKG\r", 1.5), (b"1\r", 0.6), (b"Ridge\r", 0.8), (F[6], 0.8)])
     assert "Work with Found Devices" in text and "Found in JKG: 4" in text
-    assert re.search(r"4AC61A7F\s+JKG\s+SE-JKG-Gisebo\s+= Gisebo", text)
-    assert "= (unnamed)" in text                                  # 65C1D12C is known, without a name
+    assert re.search(r"A1B2C3D4\s+JKG\s+SE-JKG-Meadow\s+= Meadow", text)
+    assert "= (unnamed)" in text                                  # 9E8F7A6B is known, without a name
     assert "Name the Device" in text and "1 device(s) remembered." in text
     names = {d["node"]: d["name"] for d in store.devices()}
-    assert names["13B58595"] == "Torpa" and names["AB6B9285"] == "SE-JKG-UGORptr" and len(names) == 5
+    assert names["1D5E6F7A"] == "Ridge" and names["B1C2D3E4"] == "SE-JKG-Uplands" and len(names) == 5
 
 
 def test_discovery_where_nothing_answers_says_so(api):
@@ -399,7 +399,7 @@ def test_discovery_where_nothing_answers_says_so(api):
 
 def test_6_works_with_command_sets_creates_runs_and_removes(api):
     _server, _url, store = api
-    api[0].ctx.script.update({"FD700369|region put se-jkp *": [0, "OK"], "FD700369|region allowf se-jkp": [14, ""]})
+    api[0].ctx.script.update({"C4D5E6F7|region put se-jkp *": [0, "OK"], "C4D5E6F7|region allowf se-jkp": [14, ""]})
     text = walk(api, [(b"6\r", 0.6), (F[6], 0.6), (b"reads", 0.2), (TAB, 0.2), (b"ver", 0.2), (TAB, 0.2), (b"get name\r", 0.6),
                       (b"9\r", 0.6), (TAB, 0.2), (b"se-jkp", 0.2), (TAB, 0.2), (b"\x08" * 10 + b"Far\r", 1.5), (F[3], 0.4),
                       (DOWN, 0.2), (b"4\r", 0.6), (b"\r", 0.6)])
@@ -407,20 +407,20 @@ def test_6_works_with_command_sets_creates_runs_and_removes(api):
     assert "Create Command Set" in text and "Saved reads." in text
     assert "Run a Command Set" in text and "Set: add-scope" in text and "Stopped at step 2." in text
     assert "Confirm Remove of Command Set" in text and "Removed reads." in text
-    assert sent(store, "FD700369") == ["region put se-jkp *", "region allowf se-jkp"]
+    assert sent(store, "C4D5E6F7") == ["region put se-jkp *", "region allowf se-jkp"]
     assert set(store.sets()) == {"add-scope"}
 
 
 def test_7_edits_the_shortcuts_and_shift_f2_and_alt_2_send_one(api):
     _server, _url, store = api
-    api[0].ctx.script["FD700369|ver"] = [0, "> v1.17.1-ar-11"]
+    api[0].ctx.script["C4D5E6F7|ver"] = [0, "> v1.17.1-ar-11"]
     text = walk(api, [(b"7\r", 0.6), (DOWN * 8, 0.3), (b"get flood.max\r", 0.6), (b"1\r", 0.8), (b"\x1b[1;2Q", 1.2), (F[3], 0.4),
                       (b"\x1b2", 1.2), (F[3], 0.4), (b"alt 8\r", 0.6)])
     assert "Work with Shortcuts" in text and "Shortcuts saved." in text
     assert store.shortcuts()[8] == "get flood.max" and store.shortcuts()[0] == "region"
     assert "Command  . :  ver" in text and "> v1.17.1-ar-11" in text
     assert "Shortcut 8 is not set; main menu option 7." in text
-    assert sent(store, "FD700369") == ["ver", "ver"]
+    assert sent(store, "C4D5E6F7") == ["ver", "ver"]
 
 
 def test_8_shows_the_key_registers_it_and_replaces_it_after_a_confirm(api, monkeypatch):
@@ -489,22 +489,22 @@ def test_f1_opens_help_for_the_screen_follows_a_link_and_help_names_a_topic(api)
 def test_a_wait_shows_its_progress_and_f12_cancels_the_job(api, monkeypatch):
     server, _url, store = api
     monkeypatch.setattr(transport, "FAKE_WAIT_SECS", 4.0)
-    text = walk(api, [(b"send Gisebo,65C1D12C region\r", 1.0), (F[12], 1.0)])
-    assert "waiting for Gisebo (1 of 2)" in text and "F12=Cancel" in text
+    text = walk(api, [(b"send Meadow,9E8F7A6B region\r", 1.0), (F[12], 1.0)])
+    assert "waiting for Meadow (1 of 2)" in text and "F12=Cancel" in text
     assert "Cancelled: what landed is kept." in text
     job = server.ctx.jobs.all()[0]
     assert job.verb == "send" and job.snapshot()["status"] == "cancelled"
-    assert sent(store, "65C1D12C") == []                          # the second device was never asked
+    assert sent(store, "9E8F7A6B") == []                          # the second device was never asked
 
 
 def test_2_sends_to_a_named_device_f4_prompts_the_command_and_up_recalls_it(api):
     _server, _url, store = api
-    text = walk(api, [(b"2\r", 0.6), (b"\r", 0.4), (b"\x08" * 8 + b"Gisebo", 0.2), (TAB, 0.2), (F[4], 0.8),
+    text = walk(api, [(b"2\r", 0.6), (b"\r", 0.4), (b"\x08" * 8 + b"Meadow", 0.2), (TAB, 0.2), (F[4], 0.8),
                       (b"get autoreply\r", 0.4), (b"1\r", 0.6), (b"\r", 1.2), (F[3], 0.4),
-                      (b"2\r", 0.6), (b"\x08" * 8 + b"Gisebo", 0.2), (TAB, 0.2), (UP, 0.2), (b"\r", 1.2)])
+                      (b"2\r", 0.6), (b"\x08" * 8 + b"Meadow", 0.2), (TAB, 0.2), (UP, 0.2), (b"\r", 1.2)])
     assert "Nothing is tagged" in text                            # *TAGGED, with nothing tagged
     assert "Select Command" in text and "F4=Prompt" in text
-    assert sent(store, "4AC61A7F") == ["get autoreply", "get autoreply"]
+    assert sent(store, "A1B2C3D4") == ["get autoreply", "get autoreply"]
 
 
 def test_f5_on_the_command_list_asks_again_what_the_firmware_admits(api):
@@ -577,10 +577,10 @@ def test_command_entry_sends_to_the_tagged_and_what_came_back_scrolls_up(api):
     _server, _url, store = api
     text = walk(api, [(b"1\r", 0.8), (DOWN, 0.2), (b"1\r", 0.6), (b"cmd\r", 0.6), (b"ver\r", 1.5),
                       (b"set prv.key 00\r", 1.0), (UP + UP, 0.3)])
-    assert "Command Entry" in text and "To . . . :  Gisebo  (4AC61A7F, JKG)" in text
+    assert "Command Entry" in text and "To . . . :  Meadow  (A1B2C3D4, JKG)" in text
     assert "> ver" in text and "1 of 1 answered." in text and "unverified result > esp32s3" in text
     assert "> set prv.key 00" in text and "Not sent: the node would refuse" in text
-    assert sent(store, "4AC61A7F") == ["ver"]
+    assert sent(store, "A1B2C3D4") == ["ver"]
 
 
 def test_command_entry_from_the_menu_with_nothing_tagged_says_so(api):
@@ -590,9 +590,9 @@ def test_command_entry_from_the_menu_with_nothing_tagged_says_so(api):
 
 def test_the_history_blocks_and_a_fact_say_a_forged_and_an_unsigned_answer():
     good = {"at": "2026-10-09 10:00:00", "command": "ver", "code": 0, "reply": "> 1.2", "verified": True}
-    rows = fmt.history_blocks([("65c1d1", [good, dict(good, reply="> evil", verified=False), dict(good, verified=None)]),
+    rows = fmt.history_blocks([("9e8f7a", [good, dict(good, reply="> evil", verified=False), dict(good, verified=None)]),
                                ("JKG*", [{"command": "get name", "code": None, "note": "2 of 2 answered"}])])
-    assert rows == [("65c1d1 | > ver", "normal"), ("       | < 1.2", "normal"), ("       | > ver", "normal"),
+    assert rows == [("9e8f7a | > ver", "normal"), ("       | < 1.2", "normal"), ("       | > ver", "normal"),
                     ("       | < BAD SIGNATURE evil", "error"), ("       | > ver", "normal"),
                     ("       | < 1.2 (unsigned)", "grey"), ("JKG*   | > get name", "normal"), ("       | < 2 of 2 answered", "normal")]
     assert fmt.fact_row({"label": "tx delay", "value": "0.5", "age": "2 d", "verified": None}).endswith("2 d  unsigned")
@@ -601,6 +601,6 @@ def test_the_history_blocks_and_a_fact_say_a_forged_and_an_unsigned_answer():
 
 def test_a_reply_of_several_lines_stays_on_its_row(api):
     _server, _url, store = api
-    api[0].ctx.script["FD700369|region"] = [0, "> * F\n se-jkp F"]
+    api[0].ctx.script["C4D5E6F7|region"] = [0, "> * F\n se-jkp F"]
     text = walk(api, [(b"send Far region\r", 1.5)])
     assert "> * F  se-jkp F" in text                                # the results row: the break is a space

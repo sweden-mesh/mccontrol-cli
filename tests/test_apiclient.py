@@ -29,15 +29,15 @@ def test_the_client_round_trips_against_the_live_server(api):
     assert c.device("Spare åäö")["node"] == "A1A1A1A1"
     assert c.edit_device("A1A1A1A1", notes="attic")["notes"] == "attic"
     assert c.adopt("B2B2B2B2", "JKG")["notes"] == "found by discovery"
-    assert [d["node"] for d in c.devices(sort="version", width=80)["devices"]][0] == "FD700369"
-    assert c.history("gisebo")["history"] == [] and c.broadcast_history(limit=3)["history"] == []
-    assert c.reads("gisebo")["reads"] == [] and c.facts("gisebo") == {"node": "4AC61A7F", "facts": [], "raw": []}
-    assert c.device_commands("gisebo")["groups"] and c.commands()["groups"]
+    assert [d["node"] for d in c.devices(sort="version", width=80)["devices"]][0] == "C4D5E6F7"
+    assert c.history("meadow")["history"] == [] and c.broadcast_history(limit=3)["history"] == []
+    assert c.reads("meadow")["reads"] == [] and c.facts("meadow") == {"node": "A1B2C3D4", "facts": [], "raw": []}
+    assert c.device_commands("meadow")["groups"] and c.commands()["groups"]
     assert c.check_command("region denyf *")["caution"]
     assert c.build_command("ver", [])["command"] == "ver"
     assert c.tag(region="JKG")["footer"] == "4 of 5 tagged"
-    assert c.untag(devices=["gisebo", "A1A1A1A1"])["tagged"] == ["65C1D12C", "B2B2B2B2"]
-    assert len(c.invert_tags()["tagged"]) == 3 and c.set_tags(["far"])["tagged"] == ["FD700369"]
+    assert c.untag(devices=["meadow", "A1A1A1A1"])["tagged"] == ["9E8F7A6B", "B2B2B2B2"]
+    assert len(c.invert_tags()["tagged"]) == 3 and c.set_tags(["far"])["tagged"] == ["C4D5E6F7"]
     assert c.untag()["tagged"] == [] and c.tags()["tagged"] == []
     assert c.regions()["regions"] == ["JKG", "GOT"]
     assert c.resolve_regions(" got ")["regions"] == ["GOT"]
@@ -49,12 +49,12 @@ def test_the_client_round_trips_against_the_live_server(api):
     assert c.help_index(ui="Monolith")["context"]["main"] == "keys" and c.help_topic("index", ui="IBMi")["lines"]
     assert c.forget("B2B2B2B2") == {"forgot": "B2B2B2B2"}
     seen = []
-    job = c.start_send("region", devices=["gisebo"])
+    job = c.start_send("region", devices=["meadow"])
     done = c.wait_job(job["id"], on_progress=lambda j: seen.append(j["progress"]["text"]), poll=0.02)
     assert done["status"] == "done" and done["result"]["answered"] == 1 and seen
     assert c.job(job["id"])["status"] == "done" and c.jobs()["jobs"][0]["id"] == job["id"]
-    for start in (lambda: c.start_run_set("add-scope", arg="se-jkp", devices=["gisebo"], dry_run=True),
-                  lambda: c.start_discover("JKG"), lambda: c.start_refresh_names(devices=["gisebo"]),
+    for start in (lambda: c.start_run_set("add-scope", arg="se-jkp", devices=["meadow"], dry_run=True),
+                  lambda: c.start_discover("JKG"), lambda: c.start_refresh_names(devices=["meadow"]),
                   lambda: c.start_test()):
         assert c.wait_job(start()["id"], poll=0.02, timeout=15)["status"] == "done"
 
@@ -66,14 +66,14 @@ def test_failures_are_api_errors_with_code_and_status(api):
         c.device("nobody")
     assert (exc.value.code, exc.value.status) == ("not_found", 404) and "nobody" in exc.value.message
     with pytest.raises(apiclient.ApiError) as exc:
-        c.start_send("region denyf *", devices=["gisebo"])
+        c.start_send("region denyf *", devices=["meadow"])
     assert (exc.value.code, exc.value.status) == ("confirm_required", 409)
     assert [c["command"] for c in exc.value.cautions] == ["region denyf *"]
     with pytest.raises(apiclient.ApiError) as exc:
         c.create_key(overwrite=True, seed="")             # an empty import is refused, not a new key
     assert exc.value.status == 400 and exc.value.message.startswith("not a seed")
     with pytest.raises(apiclient.ApiError) as exc:
-        c.start_statistics("gisebo", range="1y")
+        c.start_statistics("meadow", range="1y")
     assert exc.value.status == 400
     with pytest.raises(apiclient.ApiError) as exc:
         apiclient.Client("http://127.0.0.1:9", timeout=2).config()
@@ -105,11 +105,11 @@ def test_two_servers_keep_their_own_scripted_broker(api, tmp_path):
     _server, url, _s = api
     other = _store.Store(tmp_path / "other")
     other.create_key()
-    other.add_device("Gisebo", "4AC61A7F", "JKG")
-    server2, url2 = serve(other, transport={"4AC61A7F": [0, "> from two"]})
+    other.add_device("Meadow", "A1B2C3D4", "JKG")
+    server2, url2 = serve(other, transport={"A1B2C3D4": [0, "> from two"]})
     first, second = apiclient.Client(url), apiclient.Client(url2)
     try:
-        assert second.wait_job(second.start_send("region", devices=["gisebo"])["id"])["outcomes"][0]["reply"] == "> from two"
+        assert second.wait_job(second.start_send("region", devices=["meadow"])["id"])["outcomes"][0]["reply"] == "> from two"
     finally:
         stop(server2)
-    assert first.wait_job(first.start_send("region", devices=["gisebo"])["id"])["outcomes"][0]["reply"] == "> * F"
+    assert first.wait_job(first.start_send("region", devices=["meadow"])["id"])["outcomes"][0]["reply"] == "> * F"

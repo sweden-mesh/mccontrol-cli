@@ -64,7 +64,7 @@ def test_result_topics():
 # ---- the tamper argument, pinned (help/assurance.txt) ---------------------------------
 
 PUB = envelope.public_key_hex(SEED)
-TOPIC = "meshcore/JKG/4AC61A7F/cmd"
+TOPIC = "meshcore/JKG/A1B2C3D4/cmd"
 T0 = 1700000000
 
 
@@ -92,9 +92,9 @@ def test_every_signed_field_is_covered_so_altering_one_byte_fails():
 
 def test_the_topic_is_signed_so_a_command_cannot_move_between_nodes_or_become_a_broadcast():
     payload = _envelope()
-    assert envelope.check(PUB, "meshcore/JKG/65C1D12C/cmd", payload, 0, T0 + 10) == 16
+    assert envelope.check(PUB, "meshcore/JKG/9E8F7A6B/cmd", payload, 0, T0 + 10) == 16
     assert envelope.check(PUB, "meshcore/JKG/all/cmd", payload, 0, T0 + 10) == 16
-    assert envelope.check(PUB, "meshcore/GOT/4AC61A7F/cmd", payload, 0, T0 + 10) == 16
+    assert envelope.check(PUB, "meshcore/GOT/A1B2C3D4/cmd", payload, 0, T0 + 10) == 16
 
 
 def test_a_replay_at_the_same_node_is_refused_by_the_counter_even_within_its_life():
@@ -123,27 +123,27 @@ def test_another_key_cannot_sign_for_this_node():
 
 def test_a_result_is_not_signed_so_it_proves_nothing_on_its_own():
     # The gap the argument names: anyone on the broker can publish this line.
-    forged = envelope.parse_result("r1|1700000000|0|set autoreply.delay 60|ok", "4AC61A7F")
+    forged = envelope.parse_result("r1|1700000000|0|set autoreply.delay 60|ok", "A1B2C3D4")
     assert forged is not None and forged.ok
 
 
 # ---- the two topic forms (ar-10: 8 hex; ar-11: the whole key) --------------------------
 
-KEY = "4AC61A7FF4800A079A7311CA606A4C7037FE6943D40E53932230142829A4F786"
+KEY = "A1B2C3D4FF00BB86FAAECE7169BDA0364E96FFF0B95F3B2C4DD44154D8116B34"
 
 
 def test_a_topic_takes_the_whole_key_when_known_and_the_id_otherwise():
-    assert envelope.command_topic("jkg", "4AC61A7F") == "meshcore/JKG/4AC61A7F/cmd"
-    assert envelope.command_topic("jkg", "4AC61A7F", KEY) == f"meshcore/JKG/{KEY}/cmd"
+    assert envelope.command_topic("jkg", "A1B2C3D4") == "meshcore/JKG/A1B2C3D4/cmd"
+    assert envelope.command_topic("jkg", "A1B2C3D4", KEY) == f"meshcore/JKG/{KEY}/cmd"
     assert envelope.command_topic("jkg", KEY) == f"meshcore/JKG/{KEY}/cmd"          # a whole key as the node
-    assert envelope.result_topic("jkg", "4ac61a7f", KEY.lower()) == f"meshcore/JKG/{KEY}/res"
+    assert envelope.result_topic("jkg", "a1b2c3d4", KEY.lower()) == f"meshcore/JKG/{KEY}/res"
     assert envelope.command_topic("jkg") == "meshcore/JKG/all/cmd"
-    assert envelope.node_key("4AC61A7F") is None and envelope.node_key(KEY) == KEY
-    assert envelope.node_id(KEY) == "4AC61A7F"
+    assert envelope.node_key("A1B2C3D4") is None and envelope.node_key(KEY) == KEY
+    assert envelope.node_id(KEY) == "A1B2C3D4"
 
 
 def test_a_result_topic_yields_the_leaf_as_published_and_nothing_else():
-    assert envelope.node_from_result_topic("meshcore/JKG/4AC61A7F/res") == "4AC61A7F"
+    assert envelope.node_from_result_topic("meshcore/JKG/A1B2C3D4/res") == "A1B2C3D4"
     assert envelope.node_from_result_topic(f"meshcore/JKG/{KEY.lower()}/res") == KEY
     assert envelope.node_from_result_topic("meshcore/JKG/4AC6/res") is None
     assert envelope.node_from_result_topic("meshcore/JKG/all/cmd") is None

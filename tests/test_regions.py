@@ -16,9 +16,9 @@ VGR = "mqtt.meshcore-vgr.se"
 def store(tmp_path):
     s = _store.Store(tmp_path / "home")
     s.create_key()
-    s.add_device("Gisebo", "4AC61A7F", "JKG")
-    s.add_device("Alingsas", "AB6B9285", "VGR")
-    s.add_device("Boras", "13B58595", "VGR")
+    s.add_device("Meadow", "A1B2C3D4", "JKG")
+    s.add_device("Alingsas", "B1C2D3E4", "VGR")
+    s.add_device("Boras", "1D5E6F7A", "VGR")
     return s
 
 
@@ -94,46 +94,46 @@ def test_a_region_may_name_its_own_broker_and_go_back(store):
 
 def test_two_regions_on_two_brokers_each_device_on_its_regions_broker(store, broker):
     store.set_region_broker("VGR", VGR)
-    broker.answers = [("JKG", "4AC61A7F"), ("VGR", "AB6B9285")]
-    actions.send(store, "get autoreply", device=store.device("gisebo"), wait_secs=0.1)
+    broker.answers = [("JKG", "A1B2C3D4"), ("VGR", "B1C2D3E4")]
+    actions.send(store, "get autoreply", device=store.device("meadow"), wait_secs=0.1)
     actions.send(store, "get autoreply", device=store.device("alingsas"), wait_secs=0.1)
     (h1, _u1, p1, _s1, t1), (h2, _u2, p2, _s2, t2) = broker.seen
-    assert (h1, audience(p1), t1) == (SHARED, SHARED, "meshcore/JKG/4AC61A7F/cmd")
-    assert (h2, audience(p2), t2) == (VGR, VGR, "meshcore/VGR/AB6B9285/cmd")
-    assert store.history("AB6B9285")[-1]["code"] == 0
+    assert (h1, audience(p1), t1) == (SHARED, SHARED, "meshcore/JKG/A1B2C3D4/cmd")
+    assert (h2, audience(p2), t2) == (VGR, VGR, "meshcore/VGR/B1C2D3E4/cmd")
+    assert store.history("B1C2D3E4")[-1]["code"] == 0
 
 
 def test_a_region_act_goes_to_its_regions_broker_one_node_each(store, broker, monkeypatch):
     store.set_region_broker("VGR", VGR)
     monkeypatch.setattr(actions, "pause", lambda *a, **k: 0)
-    broker.answers = [("VGR", "AB6B9285"), ("VGR", "13B58595")]
+    broker.answers = [("VGR", "B1C2D3E4"), ("VGR", "1D5E6F7A")]
     _t, _p, answers, _l = actions.send(store, "get autoreply", region="VGR", wait_secs=0.1)
-    assert sorted(t for *_x, t in broker.seen) == ["meshcore/VGR/13B58595/cmd", "meshcore/VGR/AB6B9285/cmd"]
+    assert sorted(t for *_x, t in broker.seen) == ["meshcore/VGR/1D5E6F7A/cmd", "meshcore/VGR/B1C2D3E4/cmd"]
     assert {(h, audience(p)) for h, _u, p, _s, _t in broker.seen} == {(VGR, VGR)}
-    assert sorted(answers) == ["13B58595", "AB6B9285"]
+    assert sorted(answers) == ["1D5E6F7A", "B1C2D3E4"]
     assert all(s.startswith("meshcore/VGR/") for *_x, subs, _t in broker.seen for s in subs)
 
 
 def test_discovery_asks_the_regions_broker_and_marks_where_it_found_them(store, broker):
     store.set_region_broker("VGR", VGR)
-    broker.answers = [("VGR", "AB6B9285")]
+    broker.answers = [("VGR", "B1C2D3E4")]
     found = actions.discover(store, "VGR", wait_secs=0.1)
-    assert [(e["node"], e["broker"]) for e in found] == [("AB6B9285", VGR)]
+    assert [(e["node"], e["broker"]) for e in found] == [("B1C2D3E4", VGR)]
     assert {h for h, *_ in broker.seen} == {VGR}
 
 
 def test_several_regions_on_one_broker_are_told_apart_by_iata(store, broker):
     """JKG and VGR on the shared broker: discovery and broadcasts are filtered by the region in
     the topic, never by the broker -- an answer under another IATA is not this region's."""
-    broker.answers = [("JKG", "4AC61A7F"), ("VGR", "AB6B9285"), ("VGR", "13B58595")]
+    broker.answers = [("JKG", "A1B2C3D4"), ("VGR", "B1C2D3E4"), ("VGR", "1D5E6F7A")]
     found = actions.discover(store, "VGR", wait_secs=0.1)
-    assert [e["node"] for e in found] == ["13B58595", "AB6B9285"]
+    assert [e["node"] for e in found] == ["1D5E6F7A", "B1C2D3E4"]
     assert broker.seen[0][3] == ["meshcore/VGR/+/res"] and broker.seen[0][0] == SHARED
     found = actions.discover(store, "JKG", wait_secs=0.1)
-    assert [e["node"] for e in found] == ["4AC61A7F"]
+    assert [e["node"] for e in found] == ["A1B2C3D4"]
     broker.seen.clear()
     _t, _p, answers, _l = actions.send(store, "get autoreply", region="JKG", wait_secs=0.1)
-    assert list(answers) == ["4AC61A7F"] and broker.seen[0][4] == "meshcore/JKG/4AC61A7F/cmd"
+    assert list(answers) == ["A1B2C3D4"] and broker.seen[0][4] == "meshcore/JKG/A1B2C3D4/cmd"
 
 
 def test_registration_is_per_broker(store, monkeypatch):
@@ -174,8 +174,8 @@ def test_the_api_and_the_command_line_show_the_broker_per_device(tmp_path, monke
     monkeypatch.setenv("MCCONTROL_HOME", str(tmp_path))
     monkeypatch.setenv("MCCONTROL_FAKE_REGISTER", "ok")
     assert cli.main(["keygen"]) == 0
-    assert cli.main(["add", "Gisebo", "4AC61A7F", "JKG"]) == 0
-    assert cli.main(["add", "Alingsas", "AB6B9285", "VGR"]) == 0
+    assert cli.main(["add", "Meadow", "A1B2C3D4", "JKG"]) == 0
+    assert cli.main(["add", "Alingsas", "B1C2D3E4", "VGR"]) == 0
     assert cli.main(["config", "--region-broker", f"VGR={VGR}"]) == 0
     assert f"broker VGR   {VGR}" in capsys.readouterr().out
     assert cli.main(["devices"]) == 0
@@ -198,7 +198,7 @@ def test_the_api_validates_a_region_broker_change(api):
     status, body = call(url, "PATCH", "/config", {"brokers": {"GOT": "mqtt.meshcore-got.se"}})
     assert status == 200 and body["brokers"] == {"GOT": "mqtt.meshcore-got.se"}
     devices = {d["node"]: d["broker"] for d in call(url, "GET", "/devices")[1]["devices"]}
-    assert devices == {"4AC61A7F": "127.0.0.1", "65C1D12C": "127.0.0.1", "FD700369": "mqtt.meshcore-got.se"}
+    assert devices == {"A1B2C3D4": "127.0.0.1", "9E8F7A6B": "127.0.0.1", "C4D5E6F7": "mqtt.meshcore-got.se"}
     assert call(url, "GET", "/regions")[1]["brokers"] == {"JKG": "127.0.0.1", "GOT": "mqtt.meshcore-got.se"}
     assert [r["broker"] for r in call(url, "GET", "/key")[1]["registrations"]] == ["127.0.0.1", "mqtt.meshcore-got.se"]
     assert call(url, "PATCH", "/config", {"brokers": {"G": "x.se"}})[0] == 400

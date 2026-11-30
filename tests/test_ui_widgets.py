@@ -110,14 +110,14 @@ def main(win):
     left = Panel(1, 0, 40, 20, "Devices"); left.active = True; left.footer = "2 of 3 tagged"
     right = Panel(1, 40, 40, 20, "History")
     left.draw(s); right.draw(s)
-    v = ListView(left); v.set_rows(["LOUTEST   4AC61A7F JKG", "UGO       AB6B9285 JKG", "FAR  FD700369 GOT"])
+    v = ListView(left); v.set_rows(["MAST      A1B2C3D4 JKG", "UGO       B1C2D3E4 JKG", "FAR  C4D5E6F7 GOT"])
     v.tags = {0, 1}; v.draw(s)
     KeyBar(["Help", "Send", "Hist", "Edit", "Disco", "Regns", "All", "Del", "Menu", "Quit"]).draw(s)
     s.refresh(); s.key()
 curses.wrapper(main)
 """ % os.getcwd()
     text = _pty_run(script)
-    for needle in ("Devices", "History", "2 of 3 tagged", "LOUTEST", "FD700369"):
+    for needle in ("Devices", "History", "2 of 3 tagged", "MAST", "C4D5E6F7"):
         assert needle in text, needle
     # attribute changes become spaces once the escape codes are stripped, so the number and
     # its label are matched with room between them

@@ -19,18 +19,18 @@ def test_the_short_pairs_map_to_the_status_blocks_names():
 
 def test_the_live_sample_comes_first_and_an_older_node_falls_through_to_beacon(tmp_path, monkeypatch):
     monkeypatch.setenv("MCCONTROL_FAKE_BEACON", FAKE)
-    monkeypatch.setenv("MCCONTROL_FAKE_RESULTS", json.dumps({"4AC61A7F|get stats": [0, REPLY]}))
+    monkeypatch.setenv("MCCONTROL_FAKE_RESULTS", json.dumps({"A1B2C3D4|get stats": [0, REPLY]}))
     monkeypatch.setattr(actions.transport, "FAKE_WAIT_SECS", 0.0)
     store = _store.Store(tmp_path / "home")
     store.create_key()
-    store.add_device("Gisebo", "4AC61A7F", "JKG")
-    lines = actions.statistics(store, store.device("gisebo"), live=True)
+    store.add_device("Meadow", "A1B2C3D4", "JKG")
+    lines = actions.statistics(store, store.device("meadow"), live=True)
     assert lines[0] == "live, just now (get stats)" and "battery            4261 mV" in lines[1:12]
     assert any(l.startswith("Beacon: sampled") for l in lines)
-    assert [c for c, _r, _at in store.reads("gisebo")] == ["get stats"]          # kept as a read
-    monkeypatch.setenv("MCCONTROL_FAKE_RESULTS", json.dumps({"4AC61A7F|get stats": [14, ""]}))
-    lines = actions.statistics(store, store.device("gisebo"), live=True)
+    assert [c for c, _r, _at in store.reads("meadow")] == ["get stats"]          # kept as a read
+    monkeypatch.setenv("MCCONTROL_FAKE_RESULTS", json.dumps({"A1B2C3D4|get stats": [14, ""]}))
+    lines = actions.statistics(store, store.device("meadow"), live=True)
     assert lines[0].startswith("live: refused not-allowed") and "older firmware" in lines[0]
     assert any(l.startswith("Beacon: sampled") for l in lines)
-    lines = actions.statistics(store, store.device("gisebo"), live=False)
+    lines = actions.statistics(store, store.device("meadow"), live=False)
     assert lines[0].startswith("Beacon: sampled")

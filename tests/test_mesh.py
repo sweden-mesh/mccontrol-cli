@@ -324,30 +324,30 @@ def test_auto_sends_over_mqtt_again_when_the_nodes_mesh_road_is_closed(store, mo
 def test_the_api_sends_over_the_mesh_and_says_the_road_in_history(api):
     _server, url, store = api
     from test_api import call as api_call
-    key = "4AC61A7F" + "0" * 56
-    status, _ = api_call(url, "PATCH", "/devices/Gisebo", {"key": "4AC61A7F", "mesh_only": None}, check=False)
+    key = "A1B2C3D4" + "0" * 56
+    status, _ = api_call(url, "PATCH", "/devices/Meadow", {"key": "A1B2C3D4", "mesh_only": None}, check=False)
     assert status == 400                                    # a key is the whole key
-    status, d = api_call(url, "PATCH", "/devices/Gisebo", {"key": key.lower(), "mesh_only": False})
+    status, d = api_call(url, "PATCH", "/devices/Meadow", {"key": key.lower(), "mesh_only": False})
     assert d["key"] == key and d["mesh_only"] is False
     api_call(url, "PATCH", "/config", {"companion": "tcp:companion.invalid:5000", "mesh_after_mins": 15})
     status, err = api_call(url, "POST", "/jobs/send", {"command": "ver", "region": "JKG", "via": "mesh"}, check=False)
     assert status == 400 and "one node at a time" in err["error"]["message"]
-    status, err = api_call(url, "POST", "/jobs/send", {"command": "ver", "devices": ["Gisebo"], "via": "air"}, check=False)
+    status, err = api_call(url, "POST", "/jobs/send", {"command": "ver", "devices": ["Meadow"], "via": "air"}, check=False)
     assert status == 400
-    status, err = api_call(url, "POST", "/jobs/send", {"command": "set name " + "x" * 51, "devices": ["Gisebo"], "via": "mesh"},
+    status, err = api_call(url, "POST", "/jobs/send", {"command": "set name " + "x" * 51, "devices": ["Meadow"], "via": "mesh"},
                            check=False)
     assert status == 400 and "59 bytes" in err["error"]["message"]
-    status, err = api_call(url, "POST", "/jobs/send", {"command": "set wifi.ssid Home", "devices": ["Gisebo"]},
+    status, err = api_call(url, "POST", "/jobs/send", {"command": "set wifi.ssid Home", "devices": ["Meadow"]},
                            check=False)
     assert status == 400                                    # over MQTT the repair is denied
-    _s, job = api_call(url, "POST", "/jobs/send", {"command": "set wifi.ssid Home", "devices": ["Gisebo"],
+    _s, job = api_call(url, "POST", "/jobs/send", {"command": "set wifi.ssid Home", "devices": ["Meadow"],
                                                    "via": "mesh", "confirm": True})
     job = _wait(api_call, url, job["id"])
     assert job["status"] == "done", job
     assert any("over the mesh" in line for line in job["result"]["lines"])
-    _s, hist = api_call(url, "GET", "/devices/Gisebo/history")
+    _s, hist = api_call(url, "GET", "/devices/Meadow/history")
     assert hist["history"][-1]["road"] == "mesh" and hist["history"][-1]["topic"] == f"meshcore/JKG/{key}/cmd"
-    _s, check = api_call(url, "GET", "/commands/check?command=set+wifi.pwd+x&device=Gisebo")
+    _s, check = api_call(url, "GET", "/commands/check?command=set+wifi.pwd+x&device=Meadow")
     assert check["refusal"] and check["mesh_refusal"] is None and check["mesh_fits"] and check["mesh_only"] is False
 
 

@@ -31,13 +31,13 @@ def test_a_key_readable_by_others_is_refused(store):
 
 
 def test_devices_are_found_by_name_node_or_unique_prefix(store):
-    store.add_device("LOUTEST", NODE, "JKG", "the bench repeater")
-    store.add_device("Lovsjo", "BBBBBBBB", "JKG")
-    assert store.device("loutest")["node"] == NODE
-    assert store.device("AAAA")["name"] == "LOUTEST"
-    assert store.device("A" * 64)["name"] == "LOUTEST"
-    assert store.device("lo") is None                      # ambiguous
-    assert store.device("lou")["name"] == "LOUTEST"
+    store.add_device("MAST", NODE, "JKG", "the bench repeater")
+    store.add_device("Marsta", "BBBBBBBB", "JKG")
+    assert store.device("mast")["node"] == NODE
+    assert store.device("AAAA")["name"] == "MAST"
+    assert store.device("A" * 64)["name"] == "MAST"
+    assert store.device("ma") is None                      # ambiguous
+    assert store.device("mas")["name"] == "MAST"
     with pytest.raises(_store.StoreError):
         store.add_device("again", NODE, "JKG")
     with pytest.raises(_store.StoreError):
@@ -49,14 +49,14 @@ def test_devices_are_found_by_name_node_or_unique_prefix(store):
 
 
 def test_history_records_what_was_sent_and_what_came_back(store):
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     ok = envelope.parse_result("r1|1|0|region|> * F", NODE)
     store.record(NODE, "region", "meshcore/JKG/" + NODE + "/cmd", ok)
     store.record(NODE, "region save", "meshcore/JKG/" + NODE + "/cmd", None)
     lines = store.history(NODE)
     assert [l["command"] for l in lines] == ["region", "region save"]
     assert lines[0]["reply"] == "> * F" and lines[1]["code"] is None
-    assert store.device("LOUTEST")["last_result"] is None   # the last send got no answer
+    assert store.device("MAST")["last_result"] is None      # the last send got no answer
 
 
 def test_cautions_name_what_a_command_takes_away():
@@ -69,9 +69,9 @@ def test_cautions_name_what_a_command_takes_away():
 
 def test_a_dry_run_signs_and_sends_nothing(store, monkeypatch):
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     monkeypatch.setattr(actions.transport, "send", lambda *a, **k: pytest.fail("sent"))
-    topic, payload, answers, lines = actions.send(store, "region", device=store.device("LOUTEST"),
+    topic, payload, answers, lines = actions.send(store, "region", device=store.device("MAST"),
                                                   dry_run=True)
     assert topic == "meshcore/JKG/" + NODE + "/cmd"
     assert envelope.verify(store.public_key(), topic, payload)
@@ -88,8 +88,8 @@ def test_an_update_to_an_area_goes_one_node_at_a_time_spaced_wide(store):
     store.create_key()
     with pytest.raises(envelope.EnvelopeError, match="no device of yours in JKG"):
         actions.send(store, "ota update", region="JKG", dry_run=True)
-    store.add_device("LOUTEST", NODE, "JKG")
-    topic, _payload, _answers, _lines = actions.send(store, "ota update", device=store.device("LOUTEST"),
+    store.add_device("MAST", NODE, "JKG")
+    topic, _payload, _answers, _lines = actions.send(store, "ota update", device=store.device("MAST"),
                                                      dry_run=True)
     assert topic == "meshcore/JKG/" + NODE + "/cmd"
     assert "restarts the node" in actions.caution("ota update")
@@ -126,16 +126,16 @@ def test_an_area_act_is_shuffled_spaced_and_one_command_per_node(store, monkeypa
 
 def test_aao_goes_only_to_a_node_whose_firmware_takes_it_and_never_as_a_broadcast(store, monkeypatch):
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     monkeypatch.setattr(actions.transport, "send", lambda *a, **k: pytest.fail("sent"))
     with pytest.raises(envelope.EnvelopeError, match="lou-17"):
-        actions.send(store, "set name SE-JKP-Väster", device=store.device("LOUTEST"), dry_run=True)
+        actions.send(store, "set name SE-JKP-Väster", device=store.device("MAST"), dry_run=True)
     store.update_device(NODE, ver="esp32s3-v1.18.0-lou-16-arrc-observer-7f153bc")
     with pytest.raises(envelope.EnvelopeError, match="lou-16.*plain ASCII"):
-        actions.send(store, "set name SE-JKP-Väster", device=store.device("LOUTEST"), dry_run=True)
+        actions.send(store, "set name SE-JKP-Väster", device=store.device("MAST"), dry_run=True)
     store.update_device(NODE, ver="esp32s3-v1.18.0-lou-17-arrc-observer-1a2b3c4d")
     topic, payload, _a, _l = actions.send(store, "set name SE-JKP-Väster",
-                                          device=store.device("LOUTEST"), dry_run=True)
+                                          device=store.device("MAST"), dry_run=True)
     assert topic.endswith("/cmd") and payload
     # an area act asks each node in turn: one too old for åäö is reported, never sent
     store.add_device("OLD", "BBBBBBBB", "JKG")
@@ -145,7 +145,7 @@ def test_aao_goes_only_to_a_node_whose_firmware_takes_it_and_never_as_a_broadcas
 
 def test_a_region_act_goes_to_that_regions_devices_each_on_its_own_topic(store, monkeypatch):
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     store.add_device("FAR", "BBBBBBBB", "GOT")
     heard = []
     monkeypatch.setattr(actions.transport, "send",
@@ -157,15 +157,15 @@ def test_a_region_act_goes_to_that_regions_devices_each_on_its_own_topic(store, 
 
 def test_a_device_without_a_region_cannot_be_sent_to(store):
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     store.update_device(NODE, region="")
     with pytest.raises(envelope.EnvelopeError, match="no region"):
-        actions.send(store, "region", device=store.device("LOUTEST"), dry_run=True)
+        actions.send(store, "region", device=store.device("MAST"), dry_run=True)
 
 
 def test_send_records_every_device_asked_even_the_silent_ones(store, monkeypatch):
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     store.add_device("UGO", "BBBBBBBB", "JKG")
     answer = envelope.parse_result("r1|1|0|region put se-jkp *|OK", NODE)
     monkeypatch.setattr(actions.transport, "send",
@@ -173,7 +173,7 @@ def test_send_records_every_device_asked_even_the_silent_ones(store, monkeypatch
     monkeypatch.setattr(actions.random, "shuffle", lambda items: None)
     monkeypatch.setattr(actions, "pause", lambda *a, **k: 0)
     _t, _p, answers, lines = actions.send(store, "region put se-jkp *", region="JKG")
-    assert lines == ["LOUTEST      OK", "UGO          no answer"]
+    assert lines == ["MAST         OK", "UGO          no answer"]
     assert store.history("BBBBBBBB")[0]["code"] is None
     assert store.history(None)[0]["note"] == "1 of 2 answered"
 
@@ -236,13 +236,13 @@ def test_a_send_without_the_nodes_keys_still_hears_their_answers(store, monkeypa
 def test_discover_finds_the_nodes_that_answer_your_signature_and_marks_the_known_ones(store, monkeypatch):
     from mccontrol import transport
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     _FakeClient.answers = [(NODE, 0, "> on"), ("BBBBBBBB", 17, ""), ("short", 0, "x")]
     monkeypatch.setattr(transport, "_client", _FakeClient)
     monkeypatch.setattr(transport, "_wait", lambda *a, **k: None)
     found = actions.discover(store, "jkg")
     assert [(e["node"], e["region"], e["code"]) for e in found] == [("AAAAAAAA", "JKG", 0), ("BBBBBBBB", "JKG", 17)]
-    assert found[0]["known_as"] == "LOUTEST" and found[1]["known_as"] is None
+    assert found[0]["known_as"] == "MAST" and found[1]["known_as"] is None
     assert found[0]["outcome"] == "> on" and found[1]["outcome"].startswith("refused: rate-limited")
     entry = actions.adopt(store, found[1])
     assert entry["name"] == "" and entry["region"] == "JKG"          # unnamed until you name it
@@ -331,14 +331,14 @@ def test_the_configuration_holds_only_the_control_broker(store):
 def test_discovery_asks_several_regions_in_one_run_and_star_means_every_region_you_have(store, monkeypatch):
     from mccontrol import transport
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
-    store.add_device("FAR", "FD700369", "GOT")
+    store.add_device("MAST", NODE, "JKG")
+    store.add_device("FAR", "C4D5E6F7", "GOT")
     asked = []
 
     class _Spy(_FakeClient):
         def publish(self, topic, payload, qos=0):
             asked.append(topic)
-            _FakeClient.answers = [(NODE, 0, "> on")] if "/JKG/" in topic else [("FD700369", 0, "> off")]
+            _FakeClient.answers = [(NODE, 0, "> on")] if "/JKG/" in topic else [("C4D5E6F7", 0, "> off")]
             return super().publish(topic, payload, qos)
 
     monkeypatch.setattr(transport, "_client", _Spy)
@@ -347,17 +347,17 @@ def test_discovery_asks_several_regions_in_one_run_and_star_means_every_region_y
     assert actions.regions_asked("*", store) == store.regions()
     assert actions.regions_asked("JKG JKG;got", store) == ["JKG", "GOT"]
     found = actions.discover(store, "JKG, GOT")
-    assert [(e["node"], e["region"]) for e in found] == [(NODE, "JKG"), ("FD700369", "GOT")]
+    assert [(e["node"], e["region"]) for e in found] == [(NODE, "JKG"), ("C4D5E6F7", "GOT")]
     # two broadcasts per region: the discovery read, then the names read
     assert asked == ["meshcore/JKG/all/cmd"] * 2 + ["meshcore/GOT/all/cmd"] * 2
-    assert found[0]["known_as"] == "LOUTEST" and found[1]["known_as"] == "FAR"
+    assert found[0]["known_as"] == "MAST" and found[1]["known_as"] == "FAR"
     found = actions.discover(store, "*")
     assert {e["region"] for e in found} == set(store.regions())
 
 
 def test_a_command_set_runs_in_order_and_stops_at_the_first_refusal(store, monkeypatch):
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     sent = []
 
     def fake_send(cfg, seed, topic, cmd, nodes_to_hear=(), **k):
@@ -370,16 +370,16 @@ def test_a_command_set_runs_in_order_and_stops_at_the_first_refusal(store, monke
     with pytest.raises(envelope.EnvelopeError, match="arg"):
         actions.fill(store.sets()["add-scope"], "")
     steps = actions.fill(store.sets()["add-scope"], "se-jkp")
-    lines, stopped = actions.run_set(store, steps, device=store.device("loutest"))
+    lines, stopped = actions.run_set(store, steps, device=store.device("mast"))
     assert sent == ["region put se-jkp *", "region allowf se-jkp"]       # save and read never sent
     assert stopped == 1 and "stopped at step 2" in lines[-1] and "2 step(s) not sent" in lines[-1]
     assert lines[0] == "-- 1/4: region put se-jkp *"
     sent.clear()
-    lines, stopped = actions.run_set(store, ["region", "ver"], device=store.device("loutest"))
+    lines, stopped = actions.run_set(store, ["region", "ver"], device=store.device("mast"))
     assert stopped is None and sent == ["region", "ver"]
     # silence stops it too
     monkeypatch.setattr(actions.transport, "send", lambda *a, **k: ("payload", {}))
-    _l, stopped = actions.run_set(store, ["region", "ver"], device=store.device("loutest"))
+    _l, stopped = actions.run_set(store, ["region", "ver"], device=store.device("mast"))
     assert stopped == 0
 
 
@@ -405,52 +405,52 @@ def test_refresh_names_names_the_unnamed_and_stores_every_version(store, monkeyp
         node = topic.split("/")[2]
         if node == "BBBBBBBB" and cmd == "get name":
             return "p", {node: envelope.parse_result(f"r1|1|14|{cmd}|", node)}      # older firmware
-        reply = "> SE-JKG-Gisebo-4AC6" if cmd == "get name" else "> esp32s3-v1.17.1-ar-10-observer-42f48ce9"
+        reply = "> SE-JKG-Meadow-A1B2" if cmd == "get name" else "> esp32s3-v1.17.1-ar-10-observer-42f48ce9"
         return "p", {node: envelope.parse_result(f"r1|1|0|{cmd}|{reply}", node)}
 
     monkeypatch.setattr(actions.transport, "send", fake_send)
     named, versioned, lines = actions.refresh_names(store, store.devices())
     assert (named, versioned) == (1, 2)
-    assert store.device(NODE)["name"] == "SE-JKG-Gisebo-4AC6"
+    assert store.device(NODE)["name"] == "SE-JKG-Meadow-A1B2"
     assert store.device("ugo")["name"] == "UGO"                        # a name you gave is kept
     assert store.device("ugo")["ver"].endswith("42f48ce9")
     assert any("get name: refused: not-allowed" in l for l in lines)
 
 
 def test_a_result_of_any_kind_counts_as_heard_and_silence_does_not(store):
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     store.record(NODE, "region", "t", None)
-    assert store.device("loutest").get("last_heard") is None
+    assert store.device("mast").get("last_heard") is None
     store.record(NODE, "region", "t", envelope.parse_result("r1|1|17||", NODE))      # a refusal
-    assert store.device("loutest")["last_heard"] == store.device("loutest")["last_sent"]
+    assert store.device("mast")["last_heard"] == store.device("mast")["last_sent"]
 
 
 def test_a_good_answer_to_a_read_is_kept_and_a_refusal_keeps_the_last_good_one(store, monkeypatch):
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     answers = {}
     monkeypatch.setattr(actions.transport, "send", lambda cfg, seed, topic, cmd, nodes_to_hear=(), **k: ("p", dict(answers)))
     answers[NODE] = envelope.parse_result("r1|1|0|ver|> v1.17.1-ar-10", NODE)
-    actions.send(store, "ver", device=store.device("loutest"))
+    actions.send(store, "ver", device=store.device("mast"))
     answers[NODE] = envelope.parse_result("r1|1|0|set autoreply on|OK", NODE)
-    actions.send(store, "set autoreply on", device=store.device("loutest"))       # a write: not kept
-    assert [(c, r) for c, r, _at in store.reads("loutest")] == [("ver", "> v1.17.1-ar-10")]
+    actions.send(store, "set autoreply on", device=store.device("mast"))          # a write: not kept
+    assert [(c, r) for c, r, _at in store.reads("mast")] == [("ver", "> v1.17.1-ar-10")]
     answers[NODE] = envelope.parse_result("r1|1|14|ver|", NODE)
-    actions.send(store, "ver", device=store.device("loutest"))                    # refused: the old stays
+    actions.send(store, "ver", device=store.device("mast"))                       # refused: the old stays
     answers.clear()
-    actions.send(store, "ver", device=store.device("loutest"))                    # silence: the old stays
-    assert store.reads("loutest")[0][1] == "> v1.17.1-ar-10"
-    answers[NODE] = envelope.parse_result("r1|1|0|get name|> Gisebo", NODE)
-    actions.send(store, "get  name", device=store.device("loutest"))
-    assert [c for c, _r, _at in store.reads("loutest")][0] == "get name"           # normalised, newest first
+    actions.send(store, "ver", device=store.device("mast"))                       # silence: the old stays
+    assert store.reads("mast")[0][1] == "> v1.17.1-ar-10"
+    answers[NODE] = envelope.parse_result("r1|1|0|get name|> Meadow", NODE)
+    actions.send(store, "get  name", device=store.device("mast"))
+    assert [c for c, _r, _at in store.reads("mast")][0] == "get name"              # normalised, newest first
 
 
 def test_a_device_keeps_its_whole_key_and_commands_go_to_the_topic_it_listens_on(store, monkeypatch):
     store.create_key()
-    KEY = "4AC61A7FF4800A079A7311CA606A4C7037FE6943D40E53932230142829A4F786"
+    KEY = "A1B2C3D4FF00BB86FAAECE7169BDA0364E96FFF0B95F3B2C4DD44154D8116B34"
     store.add_device("New", KEY, "JKG")                       # a whole key given as the node
     store.add_device("Old", "BBBBBBBB", "JKG")                 # only the id: an ar-10 node
-    assert store.device("new")["node"] == "4AC61A7F" and store.device("new")["key"] == KEY
+    assert store.device("new")["node"] == "A1B2C3D4" and store.device("new")["key"] == KEY
     assert store.device("old")["key"] is None
     seen = {}
 
@@ -462,14 +462,14 @@ def test_a_device_keeps_its_whole_key_and_commands_go_to_the_topic_it_listens_on
     assert seen["topic"] == f"meshcore/JKG/{KEY}/cmd"
     actions.send(store, "ver", device=store.device("old"))
     assert seen["topic"] == "meshcore/JKG/BBBBBBBB/cmd"
-    assert seen["keys"] == {"4AC61A7F": KEY}
+    assert seen["keys"] == {"A1B2C3D4": KEY}
 
 
 def test_discovery_learns_a_known_devices_key_from_its_whole_key_topic(store, monkeypatch):
     from mccontrol import transport
     store.create_key()
-    store.add_device("Old", "4AC61A7F", "JKG")
-    KEY = "4AC61A7FF4800A079A7311CA606A4C7037FE6943D40E53932230142829A4F786"
+    store.add_device("Old", "A1B2C3D4", "JKG")
+    KEY = "A1B2C3D4FF00BB86FAAECE7169BDA0364E96FFF0B95F3B2C4DD44154D8116B34"
 
     class _Keyed(_FakeClient):
         def publish(self, topic, payload, qos=0):
@@ -481,23 +481,23 @@ def test_discovery_learns_a_known_devices_key_from_its_whole_key_topic(store, mo
     monkeypatch.setattr(transport, "_client", _Keyed)
     monkeypatch.setattr(transport, "_wait", lambda *a, **k: None)
     found = actions.discover(store, "JKG")
-    assert found[0]["node"] == "4AC61A7F" and found[0]["key"] == KEY and found[0]["known_as"] == "Old"
+    assert found[0]["node"] == "A1B2C3D4" and found[0]["key"] == KEY and found[0]["known_as"] == "Old"
     assert store.device("old")["key"] == KEY                  # learned, so the next command uses it
 
 
 def test_a_send_to_the_default_broker_signs_in_with_the_tools_own_key(store, monkeypatch):
     from mccontrol import token, transport
     store.create_key()
-    store.add_device("LOUTEST", NODE, "JKG")
+    store.add_device("MAST", NODE, "JKG")
     _FakeClient.logins.clear()
     _FakeClient.answers = []
     monkeypatch.setattr(transport, "_client", _FakeClient)
     monkeypatch.setattr(transport, "_wait", lambda *a, **k: None)
-    actions.send(store, "ver", device=store.device("loutest"))
+    actions.send(store, "ver", device=store.device("mast"))
     user, password = _FakeClient.logins[-1]
     assert user == token.username(store.seed()) and token.verify(password, "mqtt-meshcore.louie.se")[0]
     store.save_config(username="mcoar", password="pw")              # a password-file login
-    actions.send(store, "ver", device=store.device("loutest"))
+    actions.send(store, "ver", device=store.device("mast"))
     assert _FakeClient.logins[-1] == ("mcoar", "pw")
 
 

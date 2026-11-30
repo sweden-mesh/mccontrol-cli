@@ -16,23 +16,23 @@ def test_relative_times_are_short_and_say_never():
 
 
 def _devs():
-    return [{"name": "UGO", "node": "AB6B9285", "region": "JKG", "last_sent": "2026-10-07 11:00:00", "last_result": "ok"},
-            {"name": "", "node": "4AC61A7F", "region": "JKG", "last_sent": None, "last_result": None},
-            {"name": "Far", "node": "FD700369", "region": "GOT", "last_sent": "2026-10-06 11:00:00", "last_result": "refused: not-allowed"}]
+    return [{"name": "UGO", "node": "B1C2D3E4", "region": "JKG", "last_sent": "2026-10-07 11:00:00", "last_result": "ok"},
+            {"name": "", "node": "A1B2C3D4", "region": "JKG", "last_sent": None, "last_result": None},
+            {"name": "Far", "node": "C4D5E6F7", "region": "GOT", "last_sent": "2026-10-06 11:00:00", "last_result": "refused: not-allowed"}]
 
 
 def test_sorting_by_name_region_and_last_sent():
-    assert [d["node"] for d in directory.sorted_devices(_devs(), "name")] == ["FD700369", "AB6B9285", "4AC61A7F"]
-    assert [d["node"] for d in directory.sorted_devices(_devs(), "region")] == ["FD700369", "AB6B9285", "4AC61A7F"]
-    assert [d["node"] for d in directory.sorted_devices(_devs(), "last sent")] == ["AB6B9285", "FD700369", "4AC61A7F"]
+    assert [d["node"] for d in directory.sorted_devices(_devs(), "name")] == ["C4D5E6F7", "B1C2D3E4", "A1B2C3D4"]
+    assert [d["node"] for d in directory.sorted_devices(_devs(), "region")] == ["C4D5E6F7", "B1C2D3E4", "A1B2C3D4"]
+    assert [d["node"] for d in directory.sorted_devices(_devs(), "last sent")] == ["B1C2D3E4", "C4D5E6F7", "A1B2C3D4"]
 
 
 def test_a_row_lays_out_the_columns_and_fits_the_width():
     r = directory.row(_devs()[1], 38, NOW)
-    assert r.startswith("(unnamed)          4AC61A7F JKG  -")
+    assert r.startswith("(unnamed)          A1B2C3D4 JKG  -")
     assert len(r) == 37
     r = directory.row(_devs()[2], 90, NOW)
-    assert re.search(r"FD700369 GOT  1 d\s{20,}refused: not-allowed", r)    # blank Batt, Seen and Ver between
+    assert re.search(r"C4D5E6F7 GOT  1 d\s{20,}refused: not-allowed", r)    # blank Batt, Seen and Ver between
     assert directory.header(38).startswith("Name")
 
 
@@ -46,7 +46,7 @@ def test_the_footer_counts_tags():
 def test_the_fleet_columns_show_battery_in_volts_and_the_age_of_the_last_status():
     d = dict(_devs()[1], fleet={"battery_mv": 4261, "seen": (NOW - datetime.timedelta(minutes=12)).isoformat(), "firmware": "x"})
     r = directory.row(d, 100, NOW)
-    assert "4AC61A7F JKG  -       4.26  12 m" in r
+    assert "A1B2C3D4 JKG  -       4.26  12 m" in r
     assert directory.header(100).split()[4:6] == ["Batt", "Seen"]
     assert "   " in directory.row(_devs()[1], 100, NOW)         # no fleet data: blank, never a guess
 

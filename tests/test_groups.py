@@ -38,7 +38,7 @@ def test_the_group_routes_refuse_unknown_devices_and_groups(api):
     assert call(url, "POST", "/groups", {})[0] == 400
     assert call(url, "POST", "/groups", {"name": "site"})[1] == {"name": "site", "members": []}
     assert call(url, "POST", "/groups/site/devices", {"devices": ["nobody"]})[0] == 404
-    assert call(url, "POST", "/groups/nope/devices", {"devices": ["gisebo"]})[0] == 404
+    assert call(url, "POST", "/groups/nope/devices", {"devices": ["meadow"]})[0] == 404
     assert call(url, "DELETE", "/groups/site/devices")[0] == 400
     assert call(url, "GET", "/groups/nope")[0] == 404
 
@@ -51,7 +51,7 @@ def test_an_empty_or_unknown_group_sends_nothing(api, monkeypatch):
     assert status == 400 and body["error"]["message"] == "group empty has no devices"
     assert call(url, "POST", "/jobs/send", {"command": "ver", "group": "nope"})[0] == 404
     assert call(url, "POST", "/jobs/send", {"command": "ver", "group": "empty", "tagged": True})[0] == 400
-    store.change_group("empty", add=["4AC61A7F"])
+    store.change_group("empty", add=["A1B2C3D4"])
     status, body = call(url, "POST", "/jobs/send", {"command": "set prv.key 00", "group": "empty"})
     assert status == 400 and body["error"]["code"] == "refused"           # the deny list, before signing
     assert call(url, "GET", "/jobs")[1]["jobs"] == []
@@ -59,48 +59,48 @@ def test_an_empty_or_unknown_group_sends_nothing(api, monkeypatch):
 
 def test_a_group_send_goes_to_each_member_on_its_own_topic_and_one_refusal_stops_nothing(api):
     _server, url, store = api
-    store.create_group("mixed", ["65C1D12C", "4AC61A7F", "FD700369"])        # JKG, JKG and GOT
+    store.create_group("mixed", ["9E8F7A6B", "A1B2C3D4", "C4D5E6F7"])        # JKG, JKG and GOT
     job = run(url, "send", {"command": "region", "group": "mixed"})
     assert job["status"] == "done"
     assert [(o["node"], o["ok"], o["code"]) for o in job["outcomes"]] == [
-        ("65C1D12C", False, 14), ("4AC61A7F", True, 0), ("FD700369", None, None)]
-    assert job["result"]["topics"] == ["meshcore/JKG/65C1D12C/cmd", "meshcore/JKG/4AC61A7F/cmd",
-                                       "meshcore/GOT/FD700369/cmd"]               # never meshcore/<IATA>/all/cmd
-    for node in ("65C1D12C", "4AC61A7F", "FD700369"):
+        ("9E8F7A6B", False, 14), ("A1B2C3D4", True, 0), ("C4D5E6F7", None, None)]
+    assert job["result"]["topics"] == ["meshcore/JKG/9E8F7A6B/cmd", "meshcore/JKG/A1B2C3D4/cmd",
+                                       "meshcore/GOT/C4D5E6F7/cmd"]               # never meshcore/<IATA>/all/cmd
+    for node in ("9E8F7A6B", "A1B2C3D4", "C4D5E6F7"):
         assert [h["command"] for h in store.history(node)] == ["region"]
     assert store.history(None) == []                                           # no broadcast line
 
 
 def test_a_member_the_command_cannot_reach_is_reported_and_the_rest_still_go(api):
     _server, url, store = api
-    store.update_device("4AC61A7F", ver="esp32s3-v1.17.1-ar-11-observer-90e86c88")   # ASCII only
-    store.update_device("65C1D12C", ver="esp32s3-v1.17.1-lou-17-observer-1a2b3c4d")
-    store.create_group("two", ["4AC61A7F", "65C1D12C"])
+    store.update_device("A1B2C3D4", ver="esp32s3-v1.17.1-ar-11-observer-90e86c88")   # ASCII only
+    store.update_device("9E8F7A6B", ver="esp32s3-v1.17.1-lou-17-observer-1a2b3c4d")
+    store.create_group("two", ["A1B2C3D4", "9E8F7A6B"])
     job = run(url, "send", {"command": "set name Gräshagen", "group": "two", "confirm": True})
     lines = {o["node"]: o["line"] for o in job["outcomes"]}
-    assert lines["4AC61A7F"].startswith("not sent:") and "lou-17" in lines["4AC61A7F"]
-    assert lines["65C1D12C"].startswith("refused")
-    assert store.history("4AC61A7F") == [] and len(store.history("65C1D12C")) == 1
+    assert lines["A1B2C3D4"].startswith("not sent:") and "lou-17" in lines["A1B2C3D4"]
+    assert lines["9E8F7A6B"].startswith("refused")
+    assert store.history("A1B2C3D4") == [] and len(store.history("9E8F7A6B")) == 1
 
 
 def test_the_command_line_makes_lists_and_sends_to_a_group(api, capsys):
     _server, url, store = api
     assert cli.main(["--api", url, "groups"]) == 0
     assert "no groups yet" in capsys.readouterr().out
-    assert cli.main(["--api", url, "group", "create", "canary", "gisebo"]) == 0
-    assert cli.main(["--api", url, "group", "add", "canary", "65C1D12C", "far"]) == 0
+    assert cli.main(["--api", url, "group", "create", "canary", "meadow"]) == 0
+    assert cli.main(["--api", url, "group", "add", "canary", "9E8F7A6B", "far"]) == 0
     assert cli.main(["--api", url, "group", "remove", "canary", "far"]) == 0
     assert cli.main(["--api", url, "group", "add", "canary", "nobody"]) == 1
     assert "no device matches 'nobody'" in capsys.readouterr().err
     assert cli.main(["--api", url, "groups"]) == 0
     out = capsys.readouterr().out
-    assert "canary (2)" in out and "Gisebo" in out and "Far" not in out.split("canary (2)")[-1]
+    assert "canary (2)" in out and "Meadow" in out and "Far" not in out.split("canary (2)")[-1]
     assert cli.main(["--api", url, "group", "send", "canary", "region"]) == 1      # one refused
     out = capsys.readouterr().out
-    assert "Gisebo             > * F" in out and "refused: not-allowed" in out
+    assert "Meadow             > * F" in out and "refused: not-allowed" in out
     assert out.rstrip().endswith("canary: 2 of 2 sent; 1 ok, 1 refused, 0 no answer")
     assert cli.main(["--api", url, "group", "send", "canary", "ver", "--dry-run"]) == 0
-    assert "would publish to meshcore/JKG/4AC61A7F/cmd" in capsys.readouterr().out
+    assert "would publish to meshcore/JKG/A1B2C3D4/cmd" in capsys.readouterr().out
     assert cli.main(["--api", url, "group", "delete", "canary"]) == 0
     assert store.group("canary") is None and len(store.devices()) == 3
     assert cli.main(["--api", url, "group", "send", "canary", "ver"]) == 1

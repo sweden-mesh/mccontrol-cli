@@ -111,9 +111,9 @@ def test_a_round_trip_through_the_node_model():
     assert envelope.verify(envelope.public_key_hex(OPERATOR), TOPIC, payload)   # the broker's check
     assert "get name" not in payload
     assert node.open(payload) == (42, NOW + 300, "get name")
-    result = envelope.parse_r3(node.answer(42, 0, "get name", "> Gisebo"), "A09AA5F4", OPERATOR, NODE_PUB, TOPIC)
+    result = envelope.parse_r3(node.answer(42, 0, "get name", "> Meadow"), "A09AA5F4", OPERATOR, NODE_PUB, TOPIC)
     assert (result.counter, result.code, result.command, result.reply, result.verified) == \
-        (42, 0, "get name", "> Gisebo", True)
+        (42, 0, "get name", "> Meadow", True)
     assert result.ok
 
 
@@ -156,7 +156,7 @@ def test_a_tampered_command_is_dropped(where):
 
 @pytest.mark.parametrize("where", ["ciphertext", "tag", "counter"])
 def test_a_tampered_result_is_a_forgery(where):
-    good = _node().answer(9, 0, "get name", "> Gisebo")
+    good = _node().answer(9, 0, "get name", "> Meadow")
     head, counter, b64 = good.split("|")
     bad = {"ciphertext": _flip(good, 2, 0), "tag": _flip(good, 2, len(b64) - 3),
            "counter": f"r3|10|{b64}"}[where]
@@ -330,9 +330,9 @@ class _Broker:
         if payload.startswith("v2|"):
             node = Node(NODE_SEED, self.operator_pub, topic)
             opened = node.open(payload)
-            line = self.forge or node.answer(counter, 0, opened[2], "> Gisebo")
+            line = self.forge or node.answer(counter, 0, opened[2], "> Meadow")
         else:
-            line = f"r1|{counter}|0|{payload.split('|')[3]}|> Gisebo"
+            line = f"r1|{counter}|0|{payload.split('|')[3]}|> Meadow"
         self.on_message(self, None, types.SimpleNamespace(topic=res, payload=line.encode()))
         return types.SimpleNamespace(wait_for_publish=lambda timeout=0: None)
 
@@ -352,7 +352,7 @@ def fleet(tmp_path, monkeypatch):
     _Broker.published, _Broker.forge = [], None
     store = _store.Store(tmp_path / "home")
     store.create_key()
-    store.add_device("Gisebo", NODE_PUB, "JKG")
+    store.add_device("Meadow", NODE_PUB, "JKG")
     return store
 
 
@@ -377,9 +377,9 @@ def test_a_region_act_sends_v2_to_each_node_that_opens_it(fleet):
 
 def test_an_ar_13_node_without_its_whole_key_gets_v1(tmp_path, monkeypatch, fleet):
     from mccontrol import actions
-    fleet.add_device("Short", "4AC61A7F", "JKG")
-    fleet.update_device("4AC61A7F", ver="x-ar-13-y")
-    _t, payload, _a, _l = actions.send(fleet, "ver", device=fleet.device("4AC61A7F"), dry_run=True)
+    fleet.add_device("Short", "A1B2C3D4", "JKG")
+    fleet.update_device("A1B2C3D4", ver="x-ar-13-y")
+    _t, payload, _a, _l = actions.send(fleet, "ver", device=fleet.device("A1B2C3D4"), dry_run=True)
     assert payload.startswith("v1|")
 
 
@@ -388,8 +388,8 @@ def test_an_r3_is_signed_in_the_outcome_the_history_the_reads_and_the_facts(flee
     node = NODE_PUB[:8]
     fleet.update_device(node, ver="x-ar-13-y")
     _t, _p, answers, lines = actions.send(fleet, "get name", device=fleet.device(node))
-    assert answers[node].verified is True and answers[node].reply == "> Gisebo"
-    assert lines[0].endswith("> Gisebo [signed]")
+    assert answers[node].verified is True and answers[node].reply == "> Meadow"
+    assert lines[0].endswith("> Meadow [signed]")
     assert fleet.history(node)[-1]["verified"] is True and fleet.history(node)[-1]["code"] == 0
     d = fleet.device(node)
     assert d["reads"]["get name"]["verified"] is True

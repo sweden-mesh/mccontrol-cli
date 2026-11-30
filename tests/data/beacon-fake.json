@@ -3,10 +3,10 @@
   "items": [
    {
     "id": "5840a7d6-076d-4996-a978-b13c6ac1bc30",
-    "publicKey": "13b58595d141b1ab02a7fd0fb4f2fae3e7d895a1416ca672e14ce53287ed40fb",
+    "publicKey": "1d5e6f7ad70296c62af03985f03556637e94d499b137ae9daec0c67d1b6b3f91",
     "nodeType": 2,
     "nodeTypeName": "repeater",
-    "name": "SE-JKP-TORPA7TYU",
+    "name": "SE-JKP-RIDGE7TYU",
     "isObserver": true,
     "observerId": "38dd5381-949c-4c3e-89dd-33dc549729ad",
     "lat": 57.766788,
@@ -24,10 +24,10 @@
    },
    {
     "id": "28a85ce7-3521-453b-9ea2-470965183353",
-    "publicKey": "4ac61a7ff4800a079a7311ca606a4c7037fe6943d40e53932230142829a4f786",
+    "publicKey": "a1b2c3d4ff00bb86faaece7169bda0364e96fff0b95f3b2c4dd44154d8116b34",
     "nodeType": 2,
     "nodeTypeName": "repeater",
-    "name": "SE-JKG-Gisebo-4AC6",
+    "name": "SE-JKG-Meadow-A1B2",
     "isObserver": true,
     "observerId": "867a1b43-3f2e-48c4-9ef5-3008a905cfdc",
     "lat": 57.8462,
@@ -45,7 +45,7 @@
    },
    {
     "id": "0f303dad-a7a5-452e-bcf4-878083019494",
-    "publicKey": "fd70036998df08de39475c39072dbb465460ff5e9d65a6fc962d2dadb522c899",
+    "publicKey": "c4d5e6f75384115c46b894d46c0cdda4961cae7c107677cd060bc20342ca3ac6",
     "nodeType": 2,
     "nodeTypeName": "repeater",
     "name": "SE-JKG-Br\u00e5neryd-FD70",
@@ -68,14 +68,14 @@
  },
  "/observers/867a1b43-3f2e-48c4-9ef5-3008a905cfdc": {
   "id": "867a1b43-3f2e-48c4-9ef5-3008a905cfdc",
-  "displayName": "SE-JKG-Gisebo-4AC6",
+  "displayName": "SE-JKG-Meadow-A1B2",
   "observerType": "meshcore/esp32s3-v1.17.0-ar-10-observer-8530d4bb",
   "iata": "JKG",
   "status": "online",
   "scopes": [
    "#se"
   ],
-  "publicKey": "4ac61a7ff4800a079a7311ca606a4c7037fe6943d40e53932230142829a4f786",
+  "publicKey": "a1b2c3d4ff00bb86faaece7169bda0364e96fff0b95f3b2c4dd44154d8116b34",
   "softwareVersion": "meshcore/esp32s3-v1.17.0-ar-10-observer-8530d4bb",
   "hardwareModel": "Heltec V3",
   "firmwareVersion": "esp32s3-v1.17.0-ar-10-observer-8530d4bb",
@@ -102,10 +102,10 @@
     "internal_heap": 117524,
     "packets_received": 44345
    },
-   "origin": "SE-JKG-Gisebo-4AC6",
+   "origin": "SE-JKG-Meadow-A1B2",
    "repeat": "on",
    "status": "online",
-   "origin_id": "4AC61A7FF4800A079A7311CA606A4C7037FE6943D40E53932230142829A4F786",
+   "origin_id": "A1B2C3D4FF00BB86FAAECE7169BDA0364E96FFF0B95F3B2C4DD44154D8116B34",
    "timestamp": "2026-10-07T20:50:37.506288+00:00",
    "client_version": "meshcore/esp32s3-v1.17.0-ar-10-observer-8530d4bb",
    "firmware_version": "esp32s3-v1.17.0-ar-10-observer-8530d4bb"

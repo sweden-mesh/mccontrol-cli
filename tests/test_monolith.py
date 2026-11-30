@@ -128,7 +128,7 @@ def _home(tmp_path, prepare=None):
     for name, node, region in NODES:
         st.add_device(name, node, region)
     (home / "history").mkdir(exist_ok=True)
-    (home / "history" / "4AC61A7F.jsonl").write_text(json.dumps(
+    (home / "history" / "A1B2C3D4.jsonl").write_text(json.dumps(
         {"at": "2026-10-07 11:00:00", "command": "region", "topic": "t", "code": 0, "code_name": "ok", "reply": "> * F", "note": ""}) + "\n")
     if prepare:
         prepare(home)
@@ -327,9 +327,9 @@ def _history(home, node):
 def test_the_board_at_80x24_shows_the_directory_status_device_results_and_the_hints(tmp_path):
     text, _ = walk(tmp_path, [(DOWN, 0.4)])
     assert "M O N O L I T H" in text and "DEVICES" in text and "STATUS" in text and "RESULTS" in text
-    assert "Gisebo" in text and "(unnamed)" in text and "FD700369" in text and "3 devices" in text
+    assert "Meadow" in text and "(unnamed)" in text and "C4D5E6F7" in text and "3 devices" in text
     assert "BROKER" in text and "127.0.0.1" in text and "REG" in text and "no  :register" in text
-    assert "STATS GISEBO" in text and re.search(r"regions\s+\* F\s+\d+ d", text)  # what its history taught follows the cursor
+    assert "STATS MEADOW" in text and re.search(r"regions\s+\* F\s+\d+ d", text)  # what its history taught follows the cursor
     assert re.search(r":\s+menu", text) and re.search(r"Del\s+forget", text) and re.search(r"q\s+quit", text)
     assert "CLOCK" not in text                                                     # no room at 80x24
 
@@ -346,7 +346,7 @@ def test_space_tags_star_inverts_and_the_footer_counts(tmp_path):
     text, _ = walk(tmp_path, [(b" ", 0.4), (b" ", 0.4)])
     assert "2 of 3 tagged" in text and "◆ Far" in text
     text, _ = walk(tmp_path / "b", [(b" ", 0.4), (b"*", 0.5)])
-    assert "2 of 3 tagged" in text and "◆ Gisebo" in text
+    assert "2 of 3 tagged" in text and "◆ Meadow" in text
 
 
 def test_plus_tags_a_region(tmp_path):
@@ -359,15 +359,15 @@ def test_c_sends_to_the_tagged_devices_and_the_feed_shows_each_answer(tmp_path):
     assert "To 2 tagged in JKG" in text
     assert "SEND region" in text and "2 of 2 answered" in text
     assert "> * F" in text and "refused: not-al" in text
-    assert _history(home, "65C1D12C")[-1]["command"] == "region"
+    assert _history(home, "9E8F7A6B")[-1]["command"] == "region"
 
 
 def test_a_command_that_takes_something_away_asks_first_and_anything_but_y_sends_nothing(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (b"c", 0.5), (b"region denyf *", 0.3), (b"\r", 0.8), (b"n", 0.8)])
     assert "CONFIRM" in text and "stops this repeater forwarding every message" in text
-    assert not [h for h in _history(home, "4AC61A7F") if "denyf" in h["command"]]
+    assert not [h for h in _history(home, "A1B2C3D4") if "denyf" in h["command"]]
     text, home = walk(tmp_path / "y", [(DOWN, 0.3), (b"c", 0.5), (b"region denyf *", 0.3), (b"\r", 0.8), (b"y", 1.5)])
-    assert _history(home, "4AC61A7F")[-1]["command"] == "region denyf *"
+    assert _history(home, "A1B2C3D4")[-1]["command"] == "region denyf *"
 
 
 def test_tags_across_two_regions_are_refused(tmp_path):
@@ -378,35 +378,35 @@ def test_tags_across_two_regions_are_refused(tmp_path):
 def test_a_sends_to_every_node_in_a_region(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (b"a", 0.5), (b"\r", 0.5), (b"get name", 0.3), (b"\r", 2.0)])
     assert "Send to each of your devices in which region?" in text and "To each of your devices in JKG" in text
-    assert _history(home, "4AC61A7F")[-1]["topic"] == "meshcore/JKG/4AC61A7F/cmd"      # its own, no broadcast
-    assert not _history(home, "FD700369")                     # Far is in GOT and is not asked
+    assert _history(home, "A1B2C3D4")[-1]["topic"] == "meshcore/JKG/A1B2C3D4/cmd"      # its own, no broadcast
+    assert not _history(home, "C4D5E6F7")                     # Far is in GOT and is not asked
 
 
 def test_a_command_the_node_would_refuse_is_not_sent_and_the_reason_is_said(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (b"c", 0.5), (b"set prv.key 00", 0.3), (b"\r", 1.0)])
     assert "the node would refuse" in text
-    assert _history(home, "4AC61A7F")[-1]["command"] == "region"
+    assert _history(home, "A1B2C3D4")[-1]["command"] == "region"
 
 
 def test_enter_lists_the_commands_greys_what_the_firmware_lacks_and_says_why(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (b"\r", 0.8), (b"get stats", 0.5), (b"\r", 0.8)])
     assert "COMMANDS" in text and "greyed: need a newer build than ar-10" in text
     assert "get stats  (needs ar-11)" in text and "needs ar-11; the version is unknown" in text
-    assert _history(home, "4AC61A7F")[-1]["command"] == "region"      # nothing sent
+    assert _history(home, "A1B2C3D4")[-1]["command"] == "region"      # nothing sent
 
 
 def test_a_choice_command_asks_for_its_value_and_sends_it(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (b"\r", 0.8), (b"set autoreply <", 0.5), (b"\r", 0.8), (DOWN, 0.3),
-                                 (b"\r", 0.8), (b"y", 1.5)], prepare=_ver("4AC61A7F", "ar-11"))
+                                 (b"\r", 0.8), (b"y", 1.5)], prepare=_ver("A1B2C3D4", "ar-11"))
     assert "SET AUTOREPLY" in text and "stops this repeater answering" in text
-    assert _history(home, "4AC61A7F")[-1]["command"] == "set autoreply off"
+    assert _history(home, "A1B2C3D4")[-1]["command"] == "set autoreply off"
 
 
 def test_a_text_command_shows_examples_and_sends_what_was_typed(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (b"\r", 0.8), (b"region put", 0.5), (b"\r", 0.8), (b"se-jkp *", 0.3),
-                                 (b"\r", 1.5)], prepare=_ver("4AC61A7F", "ar-11"))
+                                 (b"\r", 1.5)], prepare=_ver("A1B2C3D4", "ar-11"))
     assert "Examples:" in text
-    assert _history(home, "4AC61A7F")[-1]["command"] == "region put se-jkp *"
+    assert _history(home, "A1B2C3D4")[-1]["command"] == "region put se-jkp *"
 
 
 def test_the_palette_filters_verbs_and_commands_and_runs_statistics_into_sparklines(tmp_path):
@@ -426,7 +426,7 @@ def test_esc_cancels_a_running_job_and_the_bar_says_how(tmp_path):
 ALIVE = """from mccontrol import actions
 def _alive(store, **_k):
     key = "4FD099CC" + "A" * 56
-    return [{"node": key[:8], "key": key, "name": "SE-JKG-LOUTEST", "version": "lou-20", "state": "online",
+    return [{"node": key[:8], "key": key, "name": "SE-JKG-MAST", "version": "lou-20", "state": "online",
              "known_as": None, "added": False, "alive": {"state": "online", "region": "se-jkp"}}]
 actions.discover_alive = _alive"""
 
@@ -436,16 +436,16 @@ def test_d_finds_your_nodes_from_alive_with_no_region_asked_and_adopts_them(tmp_
     assert "Find the nodes" not in text and "FOUND 1: ADOPT WHICH?" in text and "se-jkp" not in text
     assert "1 device(s) remembered" in text
     d = {d["node"]: d for d in json.loads((home / "devices.json").read_text())}["4FD099CC"]
-    assert d["name"] == "SE-JKG-LOUTEST" and d["region"] == "" and d["key"] == "4FD099CC" + "A" * 56
+    assert d["name"] == "SE-JKG-MAST" and d["region"] == "" and d["key"] == "4FD099CC" + "A" * 56
 
 
 def test_the_palette_discovers_a_region_and_adopts_what_is_new_with_its_name(tmp_path):
     text, home = walk(tmp_path, [(b"\x10", 0.5), (b"discover a region", 0.4), (b"\r", 0.5), (b"\x7f" * 3 + b"JKG", 0.3),
                                  (b"\r", 2.0), (b"\r", 1.0)])
-    assert "FOUND 3: ADOPT WHICH?" in text and "AB6B9285" in text
+    assert "FOUND 3: ADOPT WHICH?" in text and "B1C2D3E4" in text
     assert "1 device(s) remembered" in text
     devices = {d["node"]: d for d in json.loads((home / "devices.json").read_text())}
-    assert devices["AB6B9285"]["name"] == "SE-JKG-UGORptr"
+    assert devices["B1C2D3E4"]["name"] == "SE-JKG-Uplands"
 
 
 def test_n_reads_names_and_versions_and_r_refreshes_the_fleet(tmp_path):
@@ -453,7 +453,7 @@ def test_n_reads_names_and_versions_and_r_refreshes_the_fleet(tmp_path):
     assert "1 of 1 gave a version; 1 named" in text
     assert "refreshed 1 of 3 from Beacon" in text
     devices = {d["node"]: d for d in json.loads((home / "devices.json").read_text())}
-    assert devices["65C1D12C"]["name"] == "SE-JKG-Vaster-65c1" and devices["4AC61A7F"]["fleet"]["battery_mv"]
+    assert devices["9E8F7A6B"]["name"] == "SE-JKG-Valley-9e8f" and devices["A1B2C3D4"]["fleet"]["battery_mv"]
 
 
 def test_k_shows_the_provisioning_lines_and_g_replaces_the_key_after_a_confirm(tmp_path):
@@ -505,11 +505,11 @@ def curses_key(name):
 
 
 def test_command_sets_run_with_their_value_and_are_saved_and_removed(tmp_path):
-    script = dict(SCRIPT, **{"4AC61A7F": [0, "OK"]})
+    script = dict(SCRIPT, **{"A1B2C3D4": [0, "OK"]})
     text, home = walk(tmp_path, [(DOWN, 0.3), (b":", 0.5), (b"run a", 0.4), (b"\r", 0.6), (b"\r", 0.6),
                                  (b"se-jkp", 0.3), (b"\r", 4.0)], script=script, wait=0.1)
     assert "{arg}" in text and "every step answered ok" in text
-    assert [h["command"] for h in _history(home, "4AC61A7F")][-4:] == ["region put se-jkp *", "region allowf se-jkp",
+    assert [h["command"] for h in _history(home, "A1B2C3D4")][-4:] == ["region put se-jkp *", "region allowf se-jkp",
                                                                         "region save", "region"]
     text, home = walk(tmp_path / "save", [(b":", 0.5), (b"save a", 0.4), (b"\r", 0.6), (b"probe", 0.3), (b"\r", 0.6),
                                           (b"ver", 0.3), (b"\t", 0.2), (b"get name", 0.3), (curses_key("KEY_F2"), 0.8),
@@ -521,7 +521,7 @@ def test_command_sets_run_with_their_value_and_are_saved_and_removed(tmp_path):
 
 def test_alt_digit_sends_the_shortcut_and_an_unset_one_says_so(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (b"\x1b2", 1.5), (b"\x1b9", 0.8)])
-    assert _history(home, "4AC61A7F")[-1]["command"] == "ver"
+    assert _history(home, "A1B2C3D4")[-1]["command"] == "ver"
     assert "Alt+9 is not set" in text
 
 
@@ -533,13 +533,13 @@ def test_help_opens_on_the_boards_keys_and_follows_into_its_own_topics(tmp_path)
 
 
 def test_h_shows_history_e_edits_and_del_forgets_after_a_confirm(tmp_path):
-    text, home = walk(tmp_path, [(DOWN, 0.3), (b"h", 0.6), (ESC, 0.4), (b"e", 0.6), (b"\x7f" * 10 + b"Gisebo2", 0.3),
+    text, home = walk(tmp_path, [(DOWN, 0.3), (b"h", 0.6), (ESC, 0.4), (b"e", 0.6), (b"\x7f" * 10 + b"Meadow2", 0.3),
                                  (b"\r", 0.3), (b"\r", 0.3), (b"\r", 0.8)])
-    assert "HISTORY GISEBO" in text and "2026-10-07 11:00  region" in text
-    assert "saved" in text and "Gisebo2" in json.loads(json.dumps([d["name"] for d in json.loads((home / "devices.json").read_text())]))
+    assert "HISTORY MEADOW" in text and "2026-10-07 11:00  region" in text
+    assert "saved" in text and "Meadow2" in json.loads(json.dumps([d["name"] for d in json.loads((home / "devices.json").read_text())]))
     text, home = walk(tmp_path / "f", [(b"\x1b[3~", 0.6), (b"y", 0.8)])
     assert "FORGET DEVICE" in text and "forgot Far" in text
-    assert "FD700369" not in (home / "devices.json").read_text()
+    assert "C4D5E6F7" not in (home / "devices.json").read_text()
 
 
 def test_o_sorts_columns_pick_and_p_swaps_the_phosphor(tmp_path):
@@ -585,7 +585,7 @@ def _click(x, y):
 
 def test_a_click_moves_the_cursor_and_presses_a_hint(tmp_path):
     text, _ = walk(tmp_path, [(_click(5, 4), 0.6), (_click(1, 23), 0.8)])
-    assert "STATS GISEBO" in text                               # row 4 is the second device
+    assert "STATS MEADOW" in text                               # row 4 is the second device
     assert "PALETTE" in text                                    # the first hint is the palette
 
 
@@ -597,11 +597,11 @@ def test_q_quits(tmp_path):
 def test_tab_to_the_device_tile_and_enter_reads_a_read_again(tmp_path):
     def prepare(home):
         devs = json.loads((home / "devices.json").read_text())
-        next(d for d in devs if d["node"] == "4AC61A7F")["reads"] = {"get autoreply": {"reply": "> on", "at": "2026-10-07 11:00:00", "seq": 1}}
+        next(d for d in devs if d["node"] == "A1B2C3D4")["reads"] = {"get autoreply": {"reply": "> on", "at": "2026-10-07 11:00:00", "seq": 1}}
         (home / "devices.json").write_text(json.dumps(devs))
     text, home = walk(tmp_path, [(DOWN, 0.3), (TAB, 0.4), (b"\r", 1.5)], prepare=prepare)
     assert "get autoreply" in text and "1 of 1 answered" in text
-    assert _history(home, "4AC61A7F")[-1]["command"] == "get autoreply"
+    assert _history(home, "A1B2C3D4")[-1]["command"] == "get autoreply"
 
 
 def _days_ago(days):
@@ -609,16 +609,16 @@ def _days_ago(days):
 
 
 def _known(home):
-    """A prepare hook: Gisebo has answered get autoreply and a read the table does not know,
+    """A prepare hook: Meadow has answered get autoreply and a read the table does not know,
     and was told its tx delay. The dates are a few days back from today, so the ages the tile
     shows keep one digit, and the columns their width, whenever the suite runs."""
     devs = json.loads((home / "devices.json").read_text())
-    next(d for d in devs if d["node"] == "4AC61A7F")["reads"] = {
+    next(d for d in devs if d["node"] == "A1B2C3D4")["reads"] = {
         "get autoreply": {"reply": "> on #test-jkg 'test' max 8 hops, direct flood, mode flood, private off",
                           "at": _days_ago(3), "seq": 1},
         "neighbors": {"reply": "> 2 neighbours", "at": _days_ago(3), "seq": 2}}
     (home / "devices.json").write_text(json.dumps(devs))
-    with (home / "history" / "4AC61A7F.jsonl").open("a") as f:
+    with (home / "history" / "A1B2C3D4.jsonl").open("a") as f:
         f.write(json.dumps({"at": _days_ago(2), "command": "set txdelay 0.7", "topic": "t", "code": 0,
                             "code_name": "ok", "reply": "OK", "note": ""}) + "\n")
 
@@ -626,7 +626,7 @@ def _known(home):
 def test_the_stats_tile_shows_what_is_known_with_its_age_and_a_new_answer_lands_in_it(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3)], cols=120, rows=40, prepare=_known)
     screen = walk.screen
-    assert "STATS GISEBO" in screen
+    assert "STATS MEADOW" in screen
     for label, value in (("tx delay", "0.7"), ("autoreply", "on"), ("autoreply hops", "8"), ("autoreply mode", "flood"),
                          ("regions", r"\* F"), ("neighbors", "> 2 neighbours")):
         assert re.search(rf"{label}\s+{value}\s+.*\d+ d", screen), label
@@ -676,7 +676,7 @@ def test_moving_the_cursor_asks_only_for_the_new_devices_facts_and_history():
 def test_without_a_utf8_locale_the_board_draws_in_ascii(tmp_path):
     walk(tmp_path, [(DOWN, 0.3)], env={"LANG": "C", "LC_ALL": "C"})
     screen = walk.screen
-    assert "+--" in screen and "| " in screen and "DEVICES" in screen and "Gisebo" in screen
+    assert "+--" in screen and "| " in screen and "DEVICES" in screen and "Meadow" in screen
     assert not set(screen) & set("╭╮╰╯│─▁▂▃▄▅▆▇█◆◉●↵␣")
     hints = screen.splitlines()[-1]
     assert "Enter cmds" in hints and "Space tag" in hints and "Encmds" not in hints and "Sptag" not in hints
@@ -732,11 +732,11 @@ def test_esc_closes_a_window_at_once(tmp_path):
     machine."""
     times = []
     for i in range(5):
-        walk(tmp_path / str(i), [(DOWN, 0.3), (b"h", 0.6)], timed=(ESC, "HISTORY GISEBO"), env={"ESCDELAY": "1000"})
+        walk(tmp_path / str(i), [(DOWN, 0.3), (b"h", 0.6)], timed=(ESC, "HISTORY MEADOW"), env={"ESCDELAY": "1000"})
         times.append(walk.latency)
     print(f"Esc to the overlay gone: {', '.join(f'{t * 1000:.1f}' if t else '-' for t in times)} ms")
     assert all(t is not None and t < 0.250 for t in times) and min(times) < 0.050
-    walk(tmp_path / "slow", [(DOWN, 0.3), (b"h", 0.6)], timed=(ESC, "HISTORY GISEBO"),
+    walk(tmp_path / "slow", [(DOWN, 0.3), (b"h", 0.6)], timed=(ESC, "HISTORY MEADOW"),
          env={"ESCDELAY": "1000", "MCCONTROL_ESCDELAY": "300"})
     assert 0.250 < walk.latency < 1.0                       # the escape hatch for a slow link is taken
 
@@ -752,13 +752,13 @@ INPUT = TAB * 3                     # devices -> stats -> results -> the command
 
 def test_the_command_line_sends_and_the_reply_scrolls_up_above_it(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (INPUT, 0.4), (b"ver", 0.3), (ENTER, 1.5), (b"q?:", 0.3)])
-    assert "Gisebo ▶ Tab: type a command" in text and "Gisebo ▶ ver_" in text
+    assert "Meadow ▶ Tab: type a command" in text and "Meadow ▶ ver_" in text
     screen = walk.screen.splitlines()
-    feed = [line for line in screen if "SEND ver" in line or "> esp32s3" in line or "Gisebo ▶" in line]
-    assert len(feed) == 3 and "SEND ver" in feed[0] and "> esp32s3" in feed[1] and "Gisebo ▶ q?:_" in feed[2]
+    feed = [line for line in screen if "SEND ver" in line or "> esp32s3" in line or "Meadow ▶" in line]
+    assert len(feed) == 3 and "SEND ver" in feed[0] and "> esp32s3" in feed[1] and "Meadow ▶ q?:_" in feed[2]
     assert screen.index(feed[0]) < screen.index(feed[1]) < screen.index(feed[2])      # oldest up, the line last
     assert re.search(r"↵ send\s+↑↓ recall\s+Esc leave", screen[-1])                 # its own hints
-    assert _history(home, "4AC61A7F")[-1]["command"] == "ver" and not EXITED[0]      # q was typed, not quit
+    assert _history(home, "A1B2C3D4")[-1]["command"] == "ver" and not EXITED[0]      # q was typed, not quit
 
 
 def test_the_command_line_says_a_refusal_inline_asks_before_a_caution_and_recalls(tmp_path):
@@ -766,15 +766,15 @@ def test_the_command_line_says_a_refusal_inline_asks_before_a_caution_and_recall
                                  (b"region denyf *", 0.3), (ENTER, 0.8), (b"n", 0.8), (UP, 0.3), (UP, 0.3)])
     assert re.search(r"✗ set prv\.key 00: the node would", walk.screen)
     assert "CONFIRM" in text and "- region denyf *: not sent" in walk.screen
-    assert "Gisebo ▶ set prv.key 00_" in walk.screen                                 # Up, Up: the one before
-    assert [h["command"] for h in _history(home, "4AC61A7F")] == ["region"]          # nothing sent
+    assert "Meadow ▶ set prv.key 00_" in walk.screen                                 # Up, Up: the one before
+    assert [h["command"] for h in _history(home, "A1B2C3D4")] == ["region"]          # nothing sent
 
 
 def test_the_command_line_sends_to_the_tagged_esc_leaves_it_and_a_click_focuses_it(tmp_path):
     text, home = walk(tmp_path, [(DOWN, 0.3), (b" ", 0.3), (b" ", 0.3), (INPUT, 0.4), (b"get name", 0.3), (ENTER, 2.0),
                                  (ESC, 0.4)])
     assert "2 tagged ▶ get name_" in text and "2 of 2 answered" in text
-    assert _history(home, "65C1D12C")[-1]["command"] == "get name"
+    assert _history(home, "9E8F7A6B")[-1]["command"] == "get name"
     assert re.search(r":\s+menu", walk.screen.splitlines()[-1])                     # the board's hints again
     walk(tmp_path / "click", [(_click(50, 21), 0.6), (b"ver", 0.3)])
     assert "Far ▶ ver_" in walk.screen
@@ -788,10 +788,10 @@ def _sent(home, node, at, command, reply, code=0):
 
 
 def _histories(home):
-    _sent(home, "65C1D12C", "2026-10-08 10:00:00", "get ver", "> louie-magic-fw-1.2")
-    _sent(home, "65C1D12C", "2026-10-08 10:00:01", "get tx.delay", "> 0.5")
+    _sent(home, "9E8F7A6B", "2026-10-08 10:00:00", "get ver", "> louie-magic-fw-1.2")
+    _sent(home, "9E8F7A6B", "2026-10-08 10:00:01", "get tx.delay", "> 0.5")
     _sent(home, None, "2026-10-07 12:00:00", "get name", None, code=None)
-    _sent(home, "FD700369", "2026-10-06 09:00:00", "set txdelay 9", None, code=14)
+    _sent(home, "C4D5E6F7", "2026-10-06 09:00:00", "set txdelay 9", None, code=14)
 
 
 def test_the_history_tile_has_a_block_per_device_newest_first_in_the_sketch_format(tmp_path):
@@ -799,20 +799,20 @@ def test_the_history_tile_has_a_block_per_device_newest_first_in_the_sketch_form
     screen = walk.screen.splitlines()
     assert "HISTORY" in screen[15] and "DEVICES" in screen[1]               # 80x24: under the directory
     rows = [line[2:42].rstrip() for line in screen[16:22]]
-    assert rows == ["65c1d1 │ > get ver", "       │ < louie-magic-fw-1.2", "       │ > get tx.delay",
+    assert rows == ["9e8f7a │ > get ver", "       │ < louie-magic-fw-1.2", "       │ > get tx.delay",
                     "       │ < 0.5", "JKG*   │ > get name", "       │ < 2 of 2 answered"]
     walk(tmp_path / "b", [(DOWN, 0.3), (b"c", 0.5), (b"ver", 0.3), (ENTER, 1.5)], prepare=_histories)
     rows = [line[2:42].rstrip() for line in walk.screen.splitlines()[16:22]]
-    assert rows[:4] == ["4ac61a │ > region", "       │ < * F", "       │ > ver", "       │ < esp32s3-v1.17.1-ar-11-observ…"]
+    assert rows[:4] == ["a1b2c3 │ > region", "       │ < * F", "       │ > ver", "       │ < esp32s3-v1.17.1-ar-11-observ…"]
     walk(tmp_path / "c", [], cols=120, rows=40, prepare=_histories)          # the third column: all of it
-    assert re.search(r"fd7003 │ > set txdelay 9\s+│\n.*│ < refused not-allo…", walk.screen)      # a refusal, cut to the tile
+    assert re.search(r"c4d5e6 │ > set txdelay 9\s+│\n.*│ < refused not-allo…", walk.screen)      # a refusal, cut to the tile
 
 
 def test_the_history_tile_scrolls_and_the_status_is_no_taller_than_its_lines(tmp_path):
     walk(tmp_path, [(TAB * 4, 0.4), (DOWN * 3, 0.4)], prepare=_histories)
     rows = [line[2:42].rstrip() for line in walk.screen.splitlines()[16:22]]
     assert "↑↓ scrolls" in walk.screen and "◉ HISTORY" in walk.screen
-    assert rows[:3] == ["65c1d1 │ < 0.5", "JKG*   │ > get name", "       │ < 2 of 2 answered"]   # whose, again
+    assert rows[:3] == ["9e8f7a │ < 0.5", "JKG*   │ > get name", "       │ < 2 of 2 answered"]   # whose, again
     walk(tmp_path / "wide", [], cols=120, rows=40, prepare=_histories)
     screen = walk.screen.splitlines()
     status = next(i for i, line in enumerate(screen) if "STATUS" in line)
@@ -821,9 +821,9 @@ def test_the_history_tile_scrolls_and_the_status_is_no_taller_than_its_lines(tmp
 
 
 def _forged(home):
-    """A prepare hook: Gisebo answered ver twice, once signed and once forged, and get
+    """A prepare hook: Meadow answered ver twice, once signed and once forged, and get
     rxdelay unsigned (an r1)."""
-    with (home / "history" / "4AC61A7F.jsonl").open("a") as f:
+    with (home / "history" / "A1B2C3D4.jsonl").open("a") as f:
         for at, command, reply, verified in (("2026-10-09 10:00:00", "ver", "> real-fw", True),
                                              ("2026-10-09 11:00:00", "ver", "> forged-fw", False),
                                              ("2026-10-09 12:00:00", "get rxdelay", "> 0.3", None)):
@@ -894,7 +894,7 @@ def test_after_a_verb_the_history_asks_only_for_the_devices_it_sent_to():
 
 def test_a_reply_of_several_lines_stays_on_its_row(tmp_path):
     """A region map is several lines; drawn as is, curses would carry it onto the rows below."""
-    script = dict(SCRIPT, **{"4AC61A7F": [0, "> * F\n se-jkp F"]})
+    script = dict(SCRIPT, **{"A1B2C3D4": [0, "> * F\n se-jkp F"]})
     walk(tmp_path, [(DOWN, 0.3), (b"c", 0.5), (b"region", 0.3), (ENTER, 1.5)], script=script)
     feed = [line[46:78] for line in walk.screen.splitlines()[16:22]]
-    assert "  Gisebo         > * F  se-jkp F" in feed             # the results row: the break is a space
+    assert "  Meadow         > * F  se-jkp F" in feed             # the results row: the break is a space

@@ -11,11 +11,11 @@ from mccontrol.api import serve, stop
 
 SPEC = json.loads((pathlib.Path(__file__).parents[1] / "docs" / "api" / "openapi.json").read_text(encoding="utf-8"))
 BEACON_FAKE = str(pathlib.Path(__file__).parent / "data" / "beacon-fake.json")
-NODES = [("Gisebo", "4AC61A7F", "JKG"), ("", "65C1D12C", "JKG"), ("Far", "FD700369", "GOT")]
-SCRIPT = {"4AC61A7F": [0, "> * F"], "65C1D12C": [14, ""],
-          "4AC61A7F|ver": [0, "> esp32s3-v1.17.1-ar-11-observer-90e86c88"], "4AC61A7F|get name": [0, "> SE-JKG-Gisebo"],
-          "65C1D12C|get name": [0, "> SE-JKG-Vaster-65c1"], "65C1D12C|ver": [0, "> esp32s3-v1.17.1-ar-10-observer-42f48ce9"],
-          "AB6B9285": [0, "> on"], "AB6B9285|get name": [0, "> SE-JKG-UGORptr"]}
+NODES = [("Meadow", "A1B2C3D4", "JKG"), ("", "9E8F7A6B", "JKG"), ("Far", "C4D5E6F7", "GOT")]
+SCRIPT = {"A1B2C3D4": [0, "> * F"], "9E8F7A6B": [14, ""],
+          "A1B2C3D4|ver": [0, "> esp32s3-v1.17.1-ar-11-observer-90e86c88"], "A1B2C3D4|get name": [0, "> SE-JKG-Meadow"],
+          "9E8F7A6B|get name": [0, "> SE-JKG-Valley-9e8f"], "9E8F7A6B|ver": [0, "> esp32s3-v1.17.1-ar-10-observer-42f48ce9"],
+          "B1C2D3E4": [0, "> on"], "B1C2D3E4|get name": [0, "> SE-JKG-Uplands"]}
 
 
 @pytest.fixture(autouse=True)

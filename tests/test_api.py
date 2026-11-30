@@ -107,42 +107,42 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     assert call(url, "POST", "/key", {"overwrite": True, "file": file, "passphrase": "wrong one"})[0] == 400
     assert call(url, "POST", "/key", {"overwrite": True, "file": file, "passphrase": "long enough"})[1]["public"] == backup["public_key"]
     listing = call(url, "GET", "/devices?sort=region&width=60")[1]
-    assert [d["node"] for d in listing["devices"]] == ["FD700369", "4AC61A7F", "65C1D12C"]
+    assert [d["node"] for d in listing["devices"]] == ["C4D5E6F7", "A1B2C3D4", "9E8F7A6B"]
     assert listing["footer"] == "3 devices" and len(listing["devices"][0]["row"]) <= 59
-    assert call(url, "POST", "/devices", {"name": "LOUTEST", "node": "F415473D", "region": "jkg"})[1]["region"] == "JKG"
-    assert call(url, "POST", "/devices", {"name": "again", "node": "F415473D", "region": "JKG"})[0] == 409
-    assert call(url, "POST", "/devices/adopt", {"node": "AB6B9285", "region": "JKG", "name": "Gisebo"})[1]["name"] == "Gisebo-2"
+    assert call(url, "POST", "/devices", {"name": "MAST", "node": "C0FFEE42", "region": "jkg"})[1]["region"] == "JKG"
+    assert call(url, "POST", "/devices", {"name": "again", "node": "C0FFEE42", "region": "JKG"})[0] == 409
+    assert call(url, "POST", "/devices/adopt", {"node": "B1C2D3E4", "region": "JKG", "name": "Meadow"})[1]["name"] == "Meadow-2"
     assert call(url, "GET", "/devices/gise")[0] == 404                          # ambiguous now
-    assert call(url, "GET", "/devices/gisebo")[1]["node"] == "4AC61A7F"
-    assert call(url, "PATCH", "/devices/LOUTEST", {"notes": "bench", "region": "got"})[1]["region"] == "GOT"
-    assert call(url, "PATCH", "/devices/LOUTEST", {"name": "Far"})[0] == 409
-    assert call(url, "DELETE", "/devices/LOUTEST")[1] == {"forgot": "F415473D"}
+    assert call(url, "GET", "/devices/meadow")[1]["node"] == "A1B2C3D4"
+    assert call(url, "PATCH", "/devices/MAST", {"notes": "bench", "region": "got"})[1]["region"] == "GOT"
+    assert call(url, "PATCH", "/devices/MAST", {"name": "Far"})[0] == 409
+    assert call(url, "DELETE", "/devices/MAST")[1] == {"forgot": "C0FFEE42"}
     assert call(url, "GET", "/devices/nobody")[0] == 404
-    assert call(url, "GET", "/devices/gisebo/history")[1]["history"] == []
+    assert call(url, "GET", "/devices/meadow/history")[1]["history"] == []
     assert call(url, "GET", "/history?limit=5")[1]["node"] is None
-    assert call(url, "GET", "/devices/gisebo/reads")[1]["reads"] == []
-    assert call(url, "GET", "/devices/gisebo/facts")[1] == {"node": "4AC61A7F", "facts": [], "raw": []}
+    assert call(url, "GET", "/devices/meadow/reads")[1]["reads"] == []
+    assert call(url, "GET", "/devices/meadow/facts")[1] == {"node": "A1B2C3D4", "facts": [], "raw": []}
     assert call(url, "GET", "/devices/nobody/facts")[0] == 404
-    table = call(url, "GET", "/devices/gisebo/commands")[1]
+    table = call(url, "GET", "/devices/meadow/commands")[1]
     assert table["firmware"] == "ar-10" and table["greyed"] > 0 and table["revision"] is None   # no version read yet: the oldest
-    _store.update_device("FD700369", ver="esp32s3-v1.17.1-ar-11-observer-2c079ed7")
+    _store.update_device("C4D5E6F7", ver="esp32s3-v1.17.1-ar-11-observer-2c079ed7")
     assert call(url, "GET", "/devices/far/commands")[1]["revision"] == 11
     # lou-14 (ruling 10): an image without auto-reply has no triggers and no autoreply
     # settings, so they are hidden rather than greyed as waiting for a newer build.
-    _store.update_device("FD700369", ver="esp32s3-v1.17.1-lou-14-rc-observer-1a2b3c4d")
+    _store.update_device("C4D5E6F7", ver="esp32s3-v1.17.1-lou-14-rc-observer-1a2b3c4d")
     rc = call(url, "GET", "/devices/far/commands")[1]
     assert rc["revision"] == 14 and rc["features"] == "rc" and rc["firmware"] == "lou-14"
     rows = {c["text"]: c for g in rc["groups"] for c in g["commands"]}
     assert rows["trigger test"]["hidden"] and not rows["ver"]["hidden"]
     assert call(url, "GET", "/commands/check?command=trigger+test&device=far")[1]["lacks"] == "ar"
-    _store.update_device("FD700369", ver="esp32s3-v1.17.1-lou-14-arrc-observer-1a2b3c4d")
+    _store.update_device("C4D5E6F7", ver="esp32s3-v1.17.1-lou-14-arrc-observer-1a2b3c4d")
     arrc = call(url, "GET", "/devices/far/commands")[1]
     rows = {c["text"]: c for g in arrc["groups"] for c in g["commands"]}
     assert not rows["trigger test"]["hidden"] and rows["trigger test"]["admitted"]
     assert arrc["greyed"] == 35 and not rows["ota update"]["admitted"]      # ota update from lou-19; get sensors, relay, get cmd.mesh and get alive.interval from lou-20; get relay.guest and the four announce.*, advert, advert.zerohop and the 22 of upkeep, retx, clock.mesh and filter from lou-21
     assert not rows["set relay"]["admitted"] and not rows["get relay"]["admitted"]     # from lou-20
     assert call(url, "GET", "/commands")[1]["node"] is None
-    check = call(url, "GET", "/commands/check?command=set+prv.key+00&device=gisebo")[1]
+    check = call(url, "GET", "/commands/check?command=set+prv.key+00&device=meadow")[1]
     assert check["refusal"].startswith("denied") and check["admitted"] is False
     assert call(url, "GET", "/commands/check")[0] == 400
     assert call(url, "POST", "/commands/build", {"command": "region put", "values": ["se-jkp *"]})[1] == {"command": "region put se-jkp *"}
@@ -150,9 +150,9 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     assert call(url, "POST", "/commands/build", {"command": "nothing", "values": []})[0] == 404
     assert call(url, "POST", "/commands/build", {"command": "ver"})[0] == 400
     assert call(url, "POST", "/tags", {"region": "JKG"})[1]["footer"] == "3 of 4 tagged"
-    assert call(url, "DELETE", "/tags?devices=gisebo")[1]["tagged"] == ["65C1D12C", "AB6B9285"]
-    assert call(url, "POST", "/tags/invert", {})[1]["tagged"] == ["4AC61A7F", "FD700369"]
-    assert call(url, "PUT", "/tags", {"nodes": ["far"]})[1]["tagged"] == ["FD700369"]
+    assert call(url, "DELETE", "/tags?devices=meadow")[1]["tagged"] == ["9E8F7A6B", "B1C2D3E4"]
+    assert call(url, "POST", "/tags/invert", {})[1]["tagged"] == ["A1B2C3D4", "C4D5E6F7"]
+    assert call(url, "PUT", "/tags", {"nodes": ["far"]})[1]["tagged"] == ["C4D5E6F7"]
     assert call(url, "DELETE", "/tags")[1]["tagged"] == []
     assert call(url, "GET", "/tags")[1]["footer"] == "4 devices"
     assert call(url, "GET", "/regions")[1]["regions"] == ["JKG", "GOT"]
@@ -169,11 +169,11 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     assert call(url, "PUT", "/sets/reads", {"steps": ["ver", " get name "]})[1]["steps"] == ["ver", "get name"]
     assert call(url, "DELETE", "/sets/add-scope")[1] == {"removed": "add-scope"}
     assert call(url, "DELETE", "/sets/add-scope")[0] == 404
-    assert call(url, "POST", "/groups", {"name": "Canary", "devices": ["gisebo"]})[0] == 201
+    assert call(url, "POST", "/groups", {"name": "Canary", "devices": ["meadow"]})[0] == 201
     assert call(url, "POST", "/groups", {"name": "canary"})[0] == 409
-    assert call(url, "POST", "/groups/canary/devices", {"devices": ["far"]})[1]["members"][1]["node"] == "FD700369"
-    assert call(url, "DELETE", "/groups/canary/devices?devices=gisebo")[1]["members"] == [
-        {"node": "FD700369", "name": "Far", "region": "GOT"}]
+    assert call(url, "POST", "/groups/canary/devices", {"devices": ["far"]})[1]["members"][1]["node"] == "C4D5E6F7"
+    assert call(url, "DELETE", "/groups/canary/devices?devices=meadow")[1]["members"] == [
+        {"node": "C4D5E6F7", "name": "Far", "region": "GOT"}]
     assert call(url, "GET", "/groups/canary")[1]["name"] == "canary"
     assert [g["name"] for g in call(url, "GET", "/groups")[1]["groups"]] == ["canary"]
     assert call(url, "DELETE", "/groups/canary")[1] == {"removed": "canary"}
@@ -183,12 +183,12 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     assert any(t["name"] == "send" for t in call(url, "GET", "/help")[1]["topics"])
     assert call(url, "GET", "/help/index")[1]["links"]
     assert call(url, "GET", "/help/..%2F..%2Fetc%2Fpasswd")[0] == 404
-    for verb, body in [("send", {"command": "region", "devices": ["gisebo"]}),
-                       ("run-set", {"set": "reads", "devices": ["gisebo"]}),
+    for verb, body in [("send", {"command": "region", "devices": ["meadow"]}),
+                       ("run-set", {"set": "reads", "devices": ["meadow"]}),
                        ("discover", {"region": "JKG"}),
-                       ("refresh-names", {"devices": ["gisebo"]}),
-                       ("refresh-fleet", {"devices": ["gisebo"]}),
-                       ("statistics", {"device": "gisebo", "live": False}),
+                       ("refresh-names", {"devices": ["meadow"]}),
+                       ("refresh-fleet", {"devices": ["meadow"]}),
+                       ("statistics", {"device": "meadow", "live": False}),
                        ("register", {})]:
         assert run(url, verb, body)["status"] == "done", verb
     assert run(url, "test")["result"]["ok"] is False
@@ -238,7 +238,7 @@ def test_errors_are_one_shape_with_proper_status(api):
 
 def test_a_send_is_refused_before_anything_is_signed(api):
     _server, url, _store = api
-    status, body = call(url, "POST", "/jobs/send", {"command": "set prv.key 00", "devices": ["gisebo"]})
+    status, body = call(url, "POST", "/jobs/send", {"command": "set prv.key 00", "devices": ["meadow"]})
     assert status == 400 and body["error"]["code"] == "refused" and "denied" in body["error"]["message"]
     status, body = call(url, "POST", "/jobs/send", {"command": "trigger test", "region": "JKG"})
     assert status == 400 and "transmits" in body["error"]["message"]
@@ -247,15 +247,15 @@ def test_a_send_is_refused_before_anything_is_signed(api):
     assert status == 409 and body["error"]["code"] == "confirm_required"
     status, body = call(url, "POST", "/jobs/send", {"command": "get name", "region": "XYZ"})
     assert status == 400 and "no device of yours in XYZ" in body["error"]["message"]
-    status, body = call(url, "POST", "/jobs/send", {"command": "region denyf *", "devices": ["gisebo"]})
+    status, body = call(url, "POST", "/jobs/send", {"command": "region denyf *", "devices": ["meadow"]})
     assert status == 409 and body["error"]["code"] == "confirm_required" and "no scope" in body["error"]["message"]
     assert body["error"]["cautions"] == [{"command": "region denyf *", "caution": body["error"]["cautions"][0]["caution"]}]
     assert "no scope" in body["error"]["cautions"][0]["caution"]
-    assert call(url, "POST", "/jobs/send", {"command": "region", "devices": ["gisebo"], "region": "JKG"})[0] == 400
+    assert call(url, "POST", "/jobs/send", {"command": "region", "devices": ["meadow"], "region": "JKG"})[0] == 400
     assert call(url, "POST", "/jobs/send", {"command": "region", "tagged": True})[1]["error"]["message"] == "nothing is tagged"
     assert call(url, "POST", "/jobs/send", {"command": "region", "devices": ["nobody"]})[0] == 404
-    assert call(url, "POST", "/jobs/run-set", {"set": "nope", "devices": ["gisebo"]})[0] == 404
-    assert call(url, "POST", "/jobs/run-set", {"set": "add-scope", "devices": ["gisebo"]})[1]["error"]["code"] == "refused"
+    assert call(url, "POST", "/jobs/run-set", {"set": "nope", "devices": ["meadow"]})[0] == 404
+    assert call(url, "POST", "/jobs/run-set", {"set": "add-scope", "devices": ["meadow"]})[1]["error"]["code"] == "refused"
     assert call(url, "GET", "/jobs")[1]["jobs"] == []                       # nothing started
 
 
@@ -265,28 +265,28 @@ def test_a_send_to_the_tagged_lands_an_outcome_per_device_and_keeps_history(api)
     job = run(url, "send", {"command": "region", "tagged": True})
     assert job["progress"]["text"] == "2 of 2 answered"        # a refusal is an answer
     assert [(o["node"], o["ok"], o["line"]) for o in job["outcomes"]] == [
-        ("4AC61A7F", True, "> * F"), ("65C1D12C", False, "refused: not-allowed -- " + _help14())]
+        ("A1B2C3D4", True, "> * F"), ("9E8F7A6B", False, "refused: not-allowed -- " + _help14())]
     assert job["result"]["answered"] == 2 and job["result"]["asked"] == 2
-    assert [l["command"] for l in call(url, "GET", "/devices/4AC61A7F/history")[1]["history"]] == ["region"]
-    read = call(url, "GET", "/devices/gisebo/reads")[1]["reads"][0]
+    assert [l["command"] for l in call(url, "GET", "/devices/A1B2C3D4/history")[1]["history"]] == ["region"]
+    read = call(url, "GET", "/devices/meadow/reads")[1]["reads"][0]
     assert read["reply"] == "> * F" and read["verified"] is None                # the scripted broker answers r1
-    known = call(url, "GET", "/devices/gisebo/facts")[1]
+    known = call(url, "GET", "/devices/meadow/facts")[1]
     assert [(f["key"], f["value"], f["age"], f["source"], f["read"]) for f in known["facts"]] == [
         ("regions", "* F", "now", "region", "region")]
-    assert call(url, "GET", "/devices/65C1D12C/facts")[1]["facts"] == []       # a refusal teaches nothing
+    assert call(url, "GET", "/devices/9E8F7A6B/facts")[1]["facts"] == []       # a refusal teaches nothing
 
 
 def test_facts_land_with_the_reply_that_carries_them(api):
     from conftest import SCRIPT
     from mccontrol.api.server import serve, stop
     _server, _url, store = api
-    server, url = serve(store, transport=dict(SCRIPT, **{"4AC61A7F|set txdelay 0.7": [0, "OK"],
-                                                         "4AC61A7F|get rxdelay": [0, "> 0.3"]}))
+    server, url = serve(store, transport=dict(SCRIPT, **{"A1B2C3D4|set txdelay 0.7": [0, "OK"],
+                                                         "A1B2C3D4|get rxdelay": [0, "> 0.3"]}))
     try:
-        store.remember_read("4AC61A7F", "neighbors", "> 0 neighbours")
+        store.remember_read("A1B2C3D4", "neighbors", "> 0 neighbours")
         for command in ("set txdelay 0.7", "get rxdelay", "ver"):
-            assert run(url, "send", {"command": command, "devices": ["gisebo"]})["status"] == "done"
-        known = call(url, "GET", "/devices/gisebo/facts")[1]
+            assert run(url, "send", {"command": command, "devices": ["meadow"]})["status"] == "done"
+        known = call(url, "GET", "/devices/meadow/facts")[1]
     finally:
         stop(server)
     assert [(f["key"], f["value"], f["source"]) for f in known["facts"]] == [   # the fixed order, not the order learned
@@ -304,27 +304,27 @@ def test_a_region_act_is_one_command_per_node_and_a_dry_run_sends_nothing(api, m
     _server, url, store = api
     job = run(url, "send", {"command": "get autoreply", "region": "jkg"})
     assert job["progress"]["text"] == "2 of 2 answered"
-    assert {o["node"] for o in job["outcomes"]} == {"4AC61A7F", "65C1D12C"}
-    assert sorted(job["result"]["topics"]) == ["meshcore/JKG/4AC61A7F/cmd", "meshcore/JKG/65C1D12C/cmd"]
+    assert {o["node"] for o in job["outcomes"]} == {"A1B2C3D4", "9E8F7A6B"}
+    assert sorted(job["result"]["topics"]) == ["meshcore/JKG/9E8F7A6B/cmd", "meshcore/JKG/A1B2C3D4/cmd"]
     assert store.history(None)[-1]["note"] == "2 of 2 answered"
     monkeypatch.setattr(transport, "send", lambda *a, **k: pytest.fail("sent"))
-    job = run(url, "send", {"command": "region denyf *", "devices": ["gisebo"], "dry_run": True})
+    job = run(url, "send", {"command": "region denyf *", "devices": ["meadow"], "dry_run": True})
     assert job["result"]["lines"][-1] == "not sent (dry run)" and job["outcomes"][0]["line"] == "not sent (dry run)"
 
 
 def test_a_job_is_cancelled_and_keeps_what_landed(api, monkeypatch):
     _server, url, store = api
     monkeypatch.setattr(transport, "FAKE_WAIT_SECS", 30.0)
-    _s, job = call(url, "POST", "/jobs/send", {"command": "region", "devices": ["gisebo", "far"]})
+    _s, job = call(url, "POST", "/jobs/send", {"command": "region", "devices": ["meadow", "far"]})
     time.sleep(0.3)
     running = call(url, "GET", f"/jobs/{job['id']}")[1]
-    assert running["status"] == "running" and "waiting for Gisebo (1 of 2)" in running["progress"]["text"]
+    assert running["status"] == "running" and "waiting for Meadow (1 of 2)" in running["progress"]["text"]
     started = time.monotonic()
     assert call(url, "DELETE", f"/jobs/{job['id']}")[1]["cancel_requested"] is True
     job = finish(url, job, seconds=3.0)
     assert time.monotonic() - started < 2.0
     assert job["status"] == "cancelled" and job["result"]["asked"] == 1        # Far never sent
-    assert [o["node"] for o in job["outcomes"]] == ["4AC61A7F"]
+    assert [o["node"] for o in job["outcomes"]] == ["A1B2C3D4"]
 
 
 def test_a_job_that_ran_to_the_end_is_done_however_late_the_cancel(api, monkeypatch):
@@ -345,51 +345,51 @@ def test_a_job_that_ran_to_the_end_is_done_however_late_the_cancel(api, monkeypa
 def test_a_command_set_stops_at_the_first_refusal(api):
     _server, url, store = api
     call(url, "PUT", "/sets/two", {"steps": ["region", "get autoreply"]})
-    job = run(url, "run-set", {"set": "two", "devices": ["gisebo", "65C1D12C"]})
-    assert job["result"]["runs"] == [{"target": "4AC61A7F", "stopped_at": None}, {"target": "65C1D12C", "stopped_at": 0}]
+    job = run(url, "run-set", {"set": "two", "devices": ["meadow", "9E8F7A6B"]})
+    assert job["result"]["runs"] == [{"target": "A1B2C3D4", "stopped_at": None}, {"target": "9E8F7A6B", "stopped_at": 0}]
     assert [o["ok"] for o in job["outcomes"]] == [True, False]
     assert job["progress"]["steps"] == 2
 
 
 def test_discovery_finds_names_and_adopts_with_add(api):
     _server, url, store = api
-    call(url, "DELETE", "/devices/65C1D12C")
+    call(url, "DELETE", "/devices/9E8F7A6B")
     job = run(url, "discover", {"region": "JKG", "add": True})
     found = {e["node"]: e for e in job["result"]["found"]}
-    assert found["4AC61A7F"]["known_as"] == "Gisebo" and not found["4AC61A7F"]["added"]
-    assert {"4AC61A7F", "AB6B9285"} <= set(job["progress"]["heard"])     # who answered, during the wait
-    assert found["AB6B9285"]["added"] and found["AB6B9285"]["name"] == "SE-JKG-UGORptr"
-    assert call(url, "GET", "/devices/AB6B9285")[1]["name"] == "SE-JKG-UGORptr"
+    assert found["A1B2C3D4"]["known_as"] == "Meadow" and not found["A1B2C3D4"]["added"]
+    assert {"A1B2C3D4", "B1C2D3E4"} <= set(job["progress"]["heard"])     # who answered, during the wait
+    assert found["B1C2D3E4"]["added"] and found["B1C2D3E4"]["name"] == "SE-JKG-Uplands"
+    assert call(url, "GET", "/devices/B1C2D3E4")[1]["name"] == "SE-JKG-Uplands"
     assert call(url, "POST", "/jobs/discover", {"region": 5})[0] == 400
 
 
 def test_names_versions_fleet_and_statistics(api, monkeypatch):
     _server, url, store = api
     monkeypatch.setenv("MCCONTROL_FAKE_BEACON", BEACON_FAKE)
-    job = run(url, "refresh-names", {"devices": ["65C1D12C"]})
+    job = run(url, "refresh-names", {"devices": ["9E8F7A6B"]})
     assert job["result"] == {"named": 1, "versioned": 1, "asked": 1, "lines": job["result"]["lines"]}
-    assert call(url, "GET", "/devices/65C1D12C")[1]["name"] == "SE-JKG-Vaster-65c1"
+    assert call(url, "GET", "/devices/9E8F7A6B")[1]["name"] == "SE-JKG-Valley-9e8f"
     job = run(url, "refresh-fleet", {})
     assert job["result"] == {"updated": 1, "failed": 2, "asked": 3}
-    assert call(url, "GET", "/devices/gisebo")[1]["cells"]["batt"].strip()
+    assert call(url, "GET", "/devices/meadow")[1]["cells"]["batt"].strip()
     from mccontrol import beacon
-    store.update_device("4AC61A7F", observer_id=None)                      # cold: the id is looked up once
+    store.update_device("A1B2C3D4", observer_id=None)                      # cold: the id is looked up once
     asked, real = [], beacon._get
     monkeypatch.setattr(beacon, "_get", lambda config, path, params=None: asked.append(path) or real(config, path, params))
-    job = run(url, "statistics", {"device": "gisebo", "range": "48h", "live": False})
+    job = run(url, "statistics", {"device": "meadow", "range": "48h", "live": False})
     assert sorted(asked) == ["/nodes", "/observers/867a1b43-3f2e-48c4-9ef5-3008a905cfdc",
                              "/observers/867a1b43-3f2e-48c4-9ef5-3008a905cfdc/telemetry"]
     assert job["result"]["lines"][0].startswith("Beacon: sampled")
     assert job["result"]["sample"]["stats"]["battery_mv"] > 0 and job["result"]["sample"]["age_secs"] >= 0
     assert job["result"]["points"] and all(isinstance(p["t"], int) for p in job["result"]["points"])
-    assert call(url, "GET", "/devices/gisebo/reads")[1]["reads"][0]["command"] == "stats (Beacon)"
+    assert call(url, "GET", "/devices/meadow/reads")[1]["reads"][0]["command"] == "stats (Beacon)"
     job = run(url, "statistics", {"device": "far", "live": False})
     assert job["status"] == "failed" and job["error"]["code"] == "beacon"
-    _server.ctx.script["FD700369|get stats"] = [0, "> batt=4100mV up=60s"]
+    _server.ctx.script["C4D5E6F7|get stats"] = [0, "> batt=4100mV up=60s"]
     job = run(url, "statistics", {"device": "far"})                       # live answered, Beacon has nothing
     assert job["result"]["lines"][0] == "live, just now (get stats)"
     assert job["result"]["sample"] is None and job["result"]["points"] is None
-    assert call(url, "POST", "/jobs/statistics", {"device": "gisebo", "range": "1y"})[0] == 400
+    assert call(url, "POST", "/jobs/statistics", {"device": "meadow", "range": "1y"})[0] == 400
 
 
 def test_help_for_one_interface_takes_its_own_text_falls_back_and_refuses_an_unknown_one(api, tmp_path, monkeypatch):
@@ -418,7 +418,7 @@ def test_help_for_one_interface_takes_its_own_text_falls_back_and_refuses_an_unk
 def test_a_job_without_a_key_is_refused_at_once(api):
     _server, url, store = api
     store.key_path.unlink()
-    status, body = call(url, "POST", "/jobs/send", {"command": "region", "devices": ["gisebo"]})
+    status, body = call(url, "POST", "/jobs/send", {"command": "region", "devices": ["meadow"]})
     assert status == 400 and body["error"]["code"] == "store" and "no signing key" in body["error"]["message"]
     assert call(url, "GET", "/key")[1] == {"exists": False, "public": None, "path": str(store.key_path),
                                           "registered": None, "provision": [],
@@ -436,7 +436,7 @@ def test_nothing_in_the_api_imports_curses_and_the_document_ships_with_the_packa
 def test_without_a_store_the_server_opens_the_one_in_mccontrol_home(tmp_path, monkeypatch):
     from mccontrol import store as _store
     monkeypatch.setenv("MCCONTROL_HOME", str(tmp_path))
-    _store.Store().add_device("Home", "4AC61A7F", "JKG")
+    _store.Store().add_device("Home", "A1B2C3D4", "JKG")
     server, url = api_server.serve()
     try:
         assert [d["name"] for d in call(url, "GET", "/devices")[1]["devices"]] == ["Home"]
@@ -447,7 +447,7 @@ def test_without_a_store_the_server_opens_the_one_in_mccontrol_home(tmp_path, mo
 def test_devices_can_be_listed_in_the_order_they_were_added(api):
     _server, url, _store = api
     listing = call(url, "GET", "/devices?sort=added")[1]
-    assert [d["node"] for d in listing["devices"]] == ["4AC61A7F", "65C1D12C", "FD700369"]
+    assert [d["node"] for d in listing["devices"]] == ["A1B2C3D4", "9E8F7A6B", "C4D5E6F7"]
     assert listing["sort"] == "added" and "added" in listing["sorts"]
 
 

@@ -15,7 +15,7 @@ def test_the_tuning_writes_and_every_harmless_read_travel():
               "get radio", "get radio.rxgain", "get af.anything", "get name", "get public.key",
               "get mqtt1.server", "get cmd", "region", "region put se-jkp *",
               "trigger test", "trigger private " + "AB" * 32, "ver", "reboot", "clkreboot",
-              "neighbors", "neighbor.remove 4AC61A7F", "board", "memory", "clear stats",
+              "neighbors", "neighbor.remove A1B2C3D4", "board", "memory", "clear stats",
               "ota check", "clock", "clock sync", "gps on", "powersaving off", "sensor get gps",
               "set name Foo", "set mqtt1.preset meshat.se", "set mqtt2.server x", "set mqtt2.password y",
               "set mqtt.presets 2", "set mqtt.iata GOT", "set mqtt.interval 10"):
@@ -66,9 +66,9 @@ def test_a_refused_command_is_not_signed_and_the_reason_is_in_the_error(tmp_path
     from mccontrol import store as _store
     store = _store.Store(tmp_path / "home")
     store.create_key()
-    store.add_device("LOUTEST", "4AC61A7F", "JKG")
+    store.add_device("MAST", "A1B2C3D4", "JKG")
     with pytest.raises(envelope.EnvelopeError, match="would refuse 'set repeat off': denied: the remote kill switch"):
-        actions.send(store, "set repeat off", device=store.device("loutest"), dry_run=True)
+        actions.send(store, "set repeat off", device=store.device("mast"), dry_run=True)
 
 
 def test_cautions_cover_what_the_deny_list_newly_admits():

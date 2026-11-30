@@ -7,7 +7,7 @@ def test_each_known_answer_maps_to_its_fact_keys():
     assert facts.parse("region", "> * F\n se-jkp F") == {"regions": "* F\n se-jkp F"}
     assert facts.parse("get txdelay", "> 0.5") == {"txdelay": "0.5"}
     assert facts.parse("get  direct.txdelay", "> 0.2") == {"direct.txdelay": "0.2"}
-    assert facts.parse("get name", "> SE-JKG-Gisebo") == {"name": "SE-JKG-Gisebo"}
+    assert facts.parse("get name", "> SE-JKG-Meadow") == {"name": "SE-JKG-Meadow"}
     assert facts.parse("get autoreply.window", "> 10 120") == {"autoreply.window": "10 120"}
     assert facts.parse("get autoreply", "> on #test-jkg 'test' max 8 hops, direct zero-hop, mode flood, private off") == {
         "autoreply": "on", "autoreply.channel": "#test-jkg", "autoreply.hops": "8", "autoreply.direct.flood": "off",
@@ -43,15 +43,15 @@ def test_the_newest_answer_wins_and_unknown_reads_are_raw():
 def test_a_forged_answer_teaches_nothing_and_an_unsigned_one_says_so(tmp_path):
     from mccontrol import envelope, store as _store
     st = _store.Store(tmp_path)
-    st.add_device("Gisebo", "4AC61A7F", "JKG")
-    st.record("4AC61A7F", "ver", "t", envelope.Result("4AC61A7F", 1, 0, "ver", "> real-fw", verified=True))
-    st.record("4AC61A7F", "ver", "t", envelope.Result("4AC61A7F", 2, 0, "ver", "> forged-fw", verified=False))
-    st.record("4AC61A7F", "get txdelay", "t", envelope.Result("4AC61A7F", 3, 0, "get txdelay", "> 0.5"))   # r1
-    lines = st.history("4AC61A7F")
+    st.add_device("Meadow", "A1B2C3D4", "JKG")
+    st.record("A1B2C3D4", "ver", "t", envelope.Result("A1B2C3D4", 1, 0, "ver", "> real-fw", verified=True))
+    st.record("A1B2C3D4", "ver", "t", envelope.Result("A1B2C3D4", 2, 0, "ver", "> forged-fw", verified=False))
+    st.record("A1B2C3D4", "get txdelay", "t", envelope.Result("A1B2C3D4", 3, 0, "get txdelay", "> 0.5"))   # r1
+    lines = st.history("A1B2C3D4")
     assert [line["verified"] for line in lines] == [True, False, None]
     known, _raw = facts.derive([], lines)
     assert known["version"]["value"] == "real-fw" and known["version"]["verified"] is True
     assert known["txdelay"] == {"value": "0.5", "at": lines[2]["at"], "source": "get txdelay", "verified": None}
     old = {k: v for k, v in lines[0].items() if k != "verified"}                    # a line from before
-    (tmp_path / "history" / "4AC61A7F.jsonl").write_text(__import__("json").dumps(old) + "\n")
-    assert st.history("4AC61A7F")[0]["verified"] is None
+    (tmp_path / "history" / "A1B2C3D4.jsonl").write_text(__import__("json").dumps(old) + "\n")
+    assert st.history("A1B2C3D4")[0]["verified"] is None
