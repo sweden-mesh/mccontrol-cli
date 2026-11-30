@@ -18,8 +18,9 @@ The vectors use a seed made here from a fixed phrase, never a real key.
 import hashlib
 import json
 import pathlib
+import struct
 
-from . import actions, areas, commands, denylist, envelope, facts, firmware, helptext, mcc3, mesh, store, token
+from . import actions, areas, book, commands, denylist, envelope, facts, firmware, helptext, mcc3, mesh, store, token
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPEC = ROOT.parent / "mccontrol-spec"         # the default --out: a spec clone beside this one
@@ -172,7 +173,7 @@ def data():
         },
         "protocol.json": {
             "_source": _source("mccontrol/envelope.py", "mccontrol/token.py", "mccontrol/mesh.py",
-                               "mccontrol/mcc3.py"),
+                               "mccontrol/mcc3.py", "mccontrol/book.py"),
             "topic_prefix": envelope.TOPIC_PREFIX,
             "field_sep": envelope.FIELD_SEP,
             "v1": envelope.VERSION_TAG, "v2": envelope.V2_TAG,
@@ -196,6 +197,8 @@ def data():
                              "alive_flag_relay": mcc3.ALIVE_FLAG_RELAY, **MCC3_FORWARD},
             "mcc3_store": MCC3_STORE,
             "_mcc3_store_layout": MCC3_STORE_LAYOUT,
+            "mcc3_book": MCC3_BOOK,
+            "_mcc3_book_layout": MCC3_BOOK_LAYOUT,
         },
     }
 
@@ -954,12 +957,14 @@ def mcc3_vectors():
                    "nonce": _nonce(0x71).hex().upper(), "payload": g_result},
     }]
 
+    book_ = _book_vectors(s["command"], s["other_owner"])
+
     not_built = [{"road": road, "command": text} for road, text in (
         ("mqtt", ""), ("mqtt", "a|b"), ("mqtt", "z" * 161), ("mqtt", "bell\x07"), ("mesh", "z" * 58),
         ("mesh", "set wifi.ssid " + "Ö" * 22))]
 
     return {
-        "_source": _source("mccontrol/mcc3.py"),
+        "_source": _source("mccontrol/mcc3.py", "mccontrol/book.py"),
         "_doc": "docs/wire-format-mcc3.md",
         "constants": {
             "topics": {"command": "mcc/cmd/<KEY>", "result": "mcc/r/<RID>", "alive": "mcc/alive/<KEY>",
@@ -1000,6 +1005,113 @@ def mcc3_vectors():
         "alive": alives,
         "refusals": refusals,
         "not_built": not_built,
+        "book": book_,
+    }
+
+
+# The owner's node book (W-42): keys from the command seed, one sealed book, merges and refusals.
+MCC3_BOOK = {
+    "topic": book.TOPIC_PREFIX + "<ID>", "kind": book.KIND, "format": book.FORMAT,
+    "hkdf_info": {"id": book.INFO_ID, "key": book.INFO_KEY}, "sig_label": book.SIG_LABEL.decode("ascii"),
+    "head": book.HEAD, "block": book.BLOCK, "max_blocks": book.MAX_BLOCKS, "sizes": list(book.SIZES),
+    "max_body": book.MAX_BODY, "version": book.VERSION, "by": list(book.BY),
+    "plain_fields": list(book.PLAIN_FIELDS), "relay_fields": list(book.RELAY_FIELDS),
+    "wait_retained_secs": 2, "min_write_gap_secs": 60, "rewrite_after_days": 30, "server_expiry_days": 180,
+    "terminal_read_after_secs": 300,
+}
+MCC3_BOOK_LAYOUT = {
+    "message": "base64url without padding of: kind 0x42 (B), format 1, nonce (12), then the plain sealed with "
+               "K_book (ChaCha20-Poly1305, AAD the first 14 bytes then the 32 raw ID bytes), tag (16); retained "
+               "on mcc/book/<ID as 64 upper-case hex>; an empty retained payload clears the book",
+    "plain": "counter (u64 LE), signature (64), body length (u16 LE), body, zeros so that 2 + length + zeros is "
+             "a multiple of 256; total 102 + 256 k bytes, k = 1..23",
+    "signature": "Ed25519 by the command key over sig_label, the ID (32 raw), counter (8), length (2), body",
+    "body": "raw DEFLATE (RFC 1951) of canonical JSON (keys sorted, no spaces, UTF-8, integral numbers without "
+            "a fraction): {v, at, by, nodes: {<KEY>: {added, removed, f: {<field>: [value, t] | {<RELAY KEY>: "
+            "[value, t]}}}}}",
+    "merge": "per field, and per relay in a per-relay field, the larger t wins, on an equal t the larger "
+             "canonical JSON of the value; added and removed each take the larger (null smallest); a node is "
+             "listed when removed is null or added > removed; evidence never sets added; unknown keys are "
+             "carried through",
+    "reading": "subscribe to the exact topic only; refuse silently a wrong kind or format, a size not of the "
+               "form, a failed tag, a bad signature, a length beyond the plain, a body that does not inflate or "
+               "parse, a counter lower than the last merged",
+    "writing": "one connection: subscribe exactly, take the retained book (wait_retained_secs), merge, publish "
+               "retained only when the merge differs ignoring at and by; counter max(now, last + 1); at most one "
+               "write a minute; too big: drop the fields of removed nodes, then the oldest removals",
+}
+
+
+def _book_vectors(seed, other_seed):
+    id_hex, key = book.book_ids(seed)
+    other_id, _ = book.book_ids(other_seed)
+    node = envelope.public_key_hex(MCC3_SEEDS["node"])
+    other_node = envelope.public_key_hex(MCC3_SEEDS["other_node"])
+    doc = {"v": 1, "at": 1796000000, "by": "cli", "nodes": {
+        node: {"added": 1795000000, "removed": None, "f": {
+            "name": ["Meadow", 1795000000], "ver": ["v1.18.0-lou-21-arrc", 1795900000],
+            "meshOnly": [True, 1795000000],
+            "relayChoice": [{"relay": other_node, "route": "flood"}, 1795500000],
+            "relayHears": {other_node: [{"hears": True, "snr": -6.5}, 1795800000]},
+            "relayPaths": {other_node: [{"len": 2, "path": "a1b2"}, 1795800000]}}},
+        other_node: {"added": 1795000000, "removed": 1795600000, "f": {"name": ["Hill", 1795000000]}}}}
+    canon = book.canonical(doc)
+    body = book.deflate(canon)
+    counter, nonce = 1796000000, _nonce(0x80)
+    payload = book.seal_body(seed, body, counter, nonce=nonce)
+    raw = mcc3.unb64(payload)
+
+    def refused(name, value, outcome, last_counter=None, book_id=id_hex):
+        return {"name": name, "id": book_id, "payload": value, "last_counter": last_counter, "outcome": outcome}
+
+    forged = mcc3._sign(other_seed, book._signed(bytes.fromhex(id_hex), counter, body))
+    plain = struct.pack("<Q", counter) + forged + struct.pack("<H", len(body)) + body
+    plain += bytes(book.BLOCK * (-(-(2 + len(body)) // book.BLOCK)) - 2 - len(body))
+    head = bytes([book.KIND, book.FORMAT]) + nonce
+    sealed, tag = mcc3._aead(key, nonce, head + bytes.fromhex(id_hex)).encrypt_and_digest(plain)
+
+    a_field = {"v": 1, "at": 1796000100, "by": "web", "nodes": {node: {"added": 1795000000, "removed": None, "f": {
+        "ver": ["v1.18.0-lou-21-arrc", 1795900000]}}}}
+    b_field = {"v": 1, "at": 1796000200, "by": "cli", "nodes": {node: {"added": 1795000000, "removed": None, "f": {
+        "ver": ["v1.18.0-lou-22-arrc", 1795950000], "name": ["Meadow", 1795000000]}}}}
+    removal = {"v": 1, "at": 1796000300, "by": "web", "nodes": {node: {"added": 1795000000, "removed": 1796000300,
+                                                                       "f": {}}}}
+    evidence = {"v": 1, "at": 1796000400, "by": "ha", "nodes": {node: {"added": 1795000000, "removed": None, "f": {
+        "ver": ["v1.18.0-lou-22-arrc", 1796000350]}}}}
+    readd = {"v": 1, "at": 1796000500, "by": "cli", "nodes": {node: {"added": 1796000500, "removed": None, "f": {}}}}
+    held = book.merge(removal, evidence)
+    back = book.merge(held, readd)
+
+    def case(name, a, b, merged):
+        return {"name": name, "a": a, "b": b, "merged": merged, "merged_canonical": book.canonical(merged).decode(),
+                "listed": {k: book.listed(e) for k, e in merged["nodes"].items()}}
+
+    return {
+        "constants": MCC3_BOOK,
+        "keys": {"command_seed": seed, "command_key": envelope.public_key_hex(seed), "id": id_hex,
+                 "k_book": key.hex().upper(), "topic": book.topic(id_hex), "other_owner_id": other_id},
+        "sealed": {
+            "doc": doc, "canonical": canon.decode("utf-8"), "body": body.hex().upper(),
+            "_body": "the deflated canonical JSON, given as input: another DEFLATE encoder may make other bytes, "
+                     "which must inflate to the same canonical JSON",
+            "counter": counter, "nonce": nonce.hex().upper(), "blocks": (len(raw) - 102) // book.BLOCK,
+            "bytes": len(raw), "payload": payload,
+        },
+        "merges": [
+            case("M1 a newer field wins, a field on one side only is kept", a_field, b_field,
+                 book.merge(a_field, b_field)),
+            case("M2 a removal holds against later evidence (the node is heard again)", removal, evidence, held),
+            case("M3 then the owner adds it back", held, readd, back),
+        ],
+        "refusals": [
+            refused("altered byte (inside the seal)", mcc3.b64(_flip(raw, 40)), "tag"),
+            refused("wrong ID in the AAD (another owner's topic)", payload, "tag", book_id=other_id),
+            refused("bad signature (signed by another key, sealed correctly)", mcc3.b64(head + sealed + tag),
+                    "sig-invalid"),
+            refused("lower counter than the last merged", payload, "old-counter", last_counter=counter + 1),
+            refused("wrong kind", mcc3.b64(_set(raw, 0, 0x43)), "bad-kind"),
+            refused("wrong size", mcc3.b64(raw[:-1]), "bad-size"),
+        ],
     }
 
 
