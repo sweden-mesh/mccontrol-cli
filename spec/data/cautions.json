@@ -63,6 +63,10 @@
    "why": "renames the node as the whole mesh sees it in every advert."
   },
   {
+   "prefix": "advert",
+   "why": "floods the node's advert: every repeater in range sends it on. The node takes one remote advert per 30 minutes (lou-21) and refuses the next as rate-limited."
+  },
+  {
    "prefix": "set wifi.ssid",
    "why": "moves the node to another Wi-Fi network; a wrong one keeps it off MQTT until the mesh road sets it again."
   },

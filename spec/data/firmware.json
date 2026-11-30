@@ -98,7 +98,9 @@
   "get announce.low": 21,
   "get announce.critical": 21,
   "set announce.low": 21,
-  "set announce.critical": 21
+  "set announce.critical": 21,
+  "advert": 21,
+  "advert.zerohop": 21
  },
  "v2_from": 13,
  "utf8_from": 17,

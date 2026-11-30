@@ -32,6 +32,8 @@ CAUTIONS = (
     ("set mqtt5*", "changes slot 5's broker or credentials; if the control plane rides this slot, it may go silent."),
     ("set mqtt6*", "changes slot 6's broker or credentials; if the control plane rides this slot, it may go silent."),
     ("set name", "renames the node as the whole mesh sees it in every advert."),
+    ("advert", "floods the node's advert: every repeater in range sends it on. The node takes one "
+               "remote advert per 30 minutes (lou-21) and refuses the next as rate-limited."),
     # The mesh road's repair allowance (OTM-1): admitted over the mesh only.
     ("set wifi.ssid", "moves the node to another Wi-Fi network; a wrong one keeps it off MQTT "
                       "until the mesh road sets it again."),

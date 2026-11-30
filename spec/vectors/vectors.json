@@ -582,7 +582,7 @@
    },
    {
     "command": "advert",
-    "refusal": "denied: a transmission; trigger is the one sanctioned transmit"
+    "refusal": null
    },
    {
     "command": "time 1",
@@ -876,7 +876,7 @@
    },
    {
     "command": "advert",
-    "caution": null
+    "caution": "floods the node's advert: every repeater in range sends it on. The node takes one remote advert per 30 minutes (lou-21) and refuses the next as rate-limited."
    },
    {
     "command": "time 1",
@@ -2052,7 +2052,7 @@
    },
    {
     "command": "advert",
-    "tag": null
+    "tag": "lou-21"
    },
    {
     "command": "time 1",
@@ -3884,8 +3884,8 @@
    },
    {
     "command": "advert",
-    "uplink": "denied: a transmission; trigger is the one sanctioned transmit",
-    "mesh_only": "denied: a transmission; trigger is the one sanctioned transmit"
+    "uplink": null,
+    "mesh_only": null
    },
    {
     "command": "time 1",
