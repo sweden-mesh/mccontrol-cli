@@ -133,8 +133,9 @@ Limits a node keeps, also for validly signed commands
   A relay keeps a budget of its own (see [[relay]]).
   Password logins to a node (admin or guest, over the mesh) are
   throttled from lou-20: 5 wrong passwords and that sender is refused
-  for 10 minutes. This tool never logs in with a password; the limit
-  matters when you give a node its first key as an admin.
+  for 10 minutes. mccontrol logs in only to give a node its first key
+  ("mccontrol firstkey", or Setup > Connections in the web app), at
+  most 3 times per node in 10 minutes, so it stays under that limit.
 
 A region tree line with "|" (region def a|* b|*) cannot travel: "|" is the
 envelope's field separator. Add names one at a time with region put.

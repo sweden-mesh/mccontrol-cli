@@ -9,6 +9,7 @@ The same work without the screens:
   mccontrol discover [--add]            nodes on lou-20 or later, by their alive
   mccontrol discover JKG [--add]        lou-19 and older, by region
   mccontrol add <name> <64-hex key>     by its whole key, no region (lou-20 and later)
+  mccontrol firstkey <node|64-hex key>  a node's first key, over an admin login
   mccontrol add <name> <8-hex node> <region> [notes]     (lou-19 and older)
   mccontrol devices                     list your devices
   mccontrol send mast region put se-jkp '*'

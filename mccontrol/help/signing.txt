@@ -26,8 +26,11 @@ The first key without a cable (lou-20 and later)
   needs no climb. Only the first key: replacing or clearing one stays
   on the USB console. The node refuses while its admin password is the
   default, is shorter than 8 characters, or is the same as the guest
-  password, and says which. This tool does not log in as an admin; use
-  the MeshCore app's remote management.
+  password, and says which. The web app does it in Setup > Connections,
+  the terminal tool with "mccontrol firstkey <node>": over USB,
+  Bluetooth or a local tcp:127.0.0.1 link to your companion (an ssh -L
+  tunnel), never a plain network one. The password is sent once and
+  kept nowhere; at most 3 logins per node in 10 minutes.
 
 Replacing the key
   Each interface shows the two lines above, creates a key when there

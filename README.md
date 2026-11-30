@@ -240,8 +240,11 @@ For a region with its own broker, see [Your own region](#your-own-region).
 **The first key without a cable (lou-20 and later).** A remote admin, logged in to the node over the mesh
 with its admin password, may type `set cmd.pubkey <key>` too. Only the first key: replacing or
 clearing one stays on the USB console. The node refuses while its admin password is the default,
-shorter than 8 characters or the same as the guest password. mccontrol does not log in as an
-admin; use the MeshCore app's remote management.
+shorter than 8 characters or the same as the guest password. `mccontrol firstkey <node>` does it
+through your companion: an admin login, `set cmd.pubkey`, `set cmd on`, and on an Observer image a
+reboot if you said yes before it started. Only over USB, Bluetooth or `tcp:127.0.0.1` (an `ssh -L`
+tunnel), never a plain network link; the password is sent once and kept nowhere, and at most 3
+logins per node in 10 minutes. The web app does the same in Setup › Connections.
 
 ### A node without Wi-Fi (mesh only)
 
