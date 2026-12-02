@@ -139,8 +139,8 @@ def build_parser():
                         description="A node's battery history, fetched over MQTT from the command server, which "
                                     "keeps every node's sealed alive messages and announces with the time each "
                                     "arrived. It cannot open them; mccontrol opens them with your key. There is no "
-                                    "opt-out: the server cannot tell an owner from anyone else. The server side is "
-                                    "built but not yet deployed; until it is, the command server does not answer.")
+                                    "opt-out: the server cannot tell an owner from anyone else. "
+                                    "'mccontrol help battery' has the rest.")
     bt.add_argument("device")
     bt.add_argument("--days", type=int, default=7, help="how far back, 1 to 400 (default 7)")
     fl = sub.add_parser("fleet", help="battery and last-seen for every device, refreshed from Beacon")

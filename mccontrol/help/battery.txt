@@ -1,0 +1,24 @@
+Battery history
+
+A node's battery over days or months, as the command server kept it: each
+alive message the node published over Wi-Fi, each announce a node without
+Wi-Fi sent by radio and an Observer forwarded, and each time the node went
+offline. Only lou-21 and later put the battery in them; older nodes, and
+nodes on mains, send none.
+
+The server keeps every node's records, sealed as the node sent them. It
+cannot open them: only the owner's key can, and mccontrol opens them on
+your computer. There is no opt-out. The server cannot tell an owner from
+anyone else, so it keeps every node alike; what it learns is the node's
+key, the kind of record and when it arrived, which anyone reading the
+alive messages on the broker can record too.
+
+How long. Every record for 7 days; then the first of each kind in each
+hour until 90 days; then the first in each 6 hours until 400 days. Every
+announce is kept 400 days. Nothing is older than 400 days.
+
+  mccontrol battery mast [--days N]      N from 1 to 400, default 7
+
+Nothing here sends to the mesh: the history is fetched from the server
+over MQTT. A request reads at most 32 nodes, and a login may ask 60 times
+an hour. See [[stats]] for Beacon's readings and [[cli]].
