@@ -21,6 +21,7 @@ Doing things
   [[mesh]]        repair a node over the mesh when its Wi-Fi or MQTT fails
   [[reads]]       8=Facts: what is known about the device, each with its age
   [[stats]]       6=Statistics: battery, airtime, noise floor, from Beacon
+  [[battery]]     a node's battery over months, kept sealed by the command server
 
 Reference
   [[commands]]    the commands a repeater admits over the control plane

@@ -24,6 +24,7 @@ Doing things
   [[meshonly]]    set up and reach a node without Wi-Fi
   [[reads]]       last answers: what the device last answered to each read
   [[stats]]       a device's statistics: battery, airtime, noise floor, from Beacon
+  [[battery]]     a node's battery over months, kept sealed by the command server
 
 Reference
   [[lou20]]       firmware lou-20: the new names, upgrading, what is new
