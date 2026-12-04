@@ -74,8 +74,17 @@ def test_lou_21_rc_matches_the_firmwares_verdicts():
     _check("command-verdicts-lou-21-rc.txt", "esp32s3-v1.18.0-lou-21-rc-observer-1a2b3c4d")
 
 
+def test_lou_22_asarrc_matches_the_firmwares_verdicts():
+    """Copied at lou-22rc (feature/lou22-observer ec4d4d0e): MeshCore 1.19's read-only password is denied."""
+    _check("command-verdicts-lou-22-asarrc.txt", "esp32s3-v1.18.0-lou-22rc-asarrc-observer-1a2b3c4d")
+
+
+def test_lou_22_asrc_matches_the_firmwares_verdicts():
+    _check("command-verdicts-lou-22-asrc.txt", "esp32s3-v1.18.0-lou-22rc-asrc-observer-1a2b3c4d")
+
+
 def test_the_deny_list_matches_the_newest_firmware_line_for_line():
-    lines = [l.strip() for l in (pathlib.Path(__file__).parent / "data" / "command-verdicts-lou-21-arrc.txt").read_text().splitlines() if l.strip()]
+    lines = [l.strip() for l in (pathlib.Path(__file__).parent / "data" / "command-verdicts-lou-22-asarrc.txt").read_text().splitlines() if l.strip()]
     wrong = [(c, v) for v, c in (l.split("|", 1) for l in lines)
              if (denylist.refusal(c) is None) != (v == "allowed")]
     assert wrong == [], wrong

@@ -25,6 +25,7 @@ DENIED_FAMILIES = (
     ("set wifi.ssid", "which network the node is on"), ("get wifi.ssid", "which network the node is on"),
     ("set password", "a credential"), ("get password", "a credential"), ("password", "a credential"),
     ("set guest.password", "a credential"), ("get guest.password", "a credential"),
+    ("set ro.password", "a credential"), ("get ro.password", "a credential"),   # MeshCore 1.19
     ("set alert.psk", "a credential"), ("get alert.psk", "a credential"),
     ("set bridge.secret", "a credential"), ("get bridge.secret", "a credential"),
     ("set snmp.community", "a credential"), ("get snmp.community", "a credential"),
@@ -55,6 +56,7 @@ DENIED_FAMILIES = (
 # The secrets: denied by bare prefix, no boundary, as the firmware does.
 DENIED_PREFIXES = (
     "get prv", "set prv", "get password", "set password", "get guest.password",
+    "get ro.password", "set ro.password",
     "get wifi.pwd", "set wifi.pwd", "get alert.psk", "set alert.psk",
     "get bridge.secret", "set bridge.secret", "get snmp.community", "set snmp.community",
     "get cmd.pubkey", "set cmd", "get mqtt.cmd.pubkey", "set mqtt.cmd", "get tls", "set tls",
