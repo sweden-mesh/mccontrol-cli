@@ -22,6 +22,7 @@ from mccontrol import commands
 FIRMWARE = pathlib.Path(os.environ.get("MCCONTROL_FIRMWARE")
                         or pathlib.Path(__file__).resolve().parents[2] / "Meshcore-observer-autoreply" / "wt-observer")
 SOURCES = ("src/helpers/CommonCLI.cpp", "src/helpers/CommonCLI_Observer.cpp", "src/helpers/CommonRadioPrefs.cpp",
+           "src/helpers/CommonGpsPrefs.cpp",
            "src/helpers/AutoReplyLogic.h", "examples/simple_repeater/*.cpp")
 
 _CMP = re.compile(r'\b(memcmp|strcmp|strncmp|strncasecmp|strcasecmp)\(\s*(&?\w+(?:\[[^\]]*\])?(?:\s*\+\s*\d+)?)\s*,\s*"([^"]*)"')
