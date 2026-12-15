@@ -617,3 +617,16 @@ def test_a_private_test_between_sub_types_is_said_to_get_no_answer(store):
     assert actions.private_mismatch(store, asker, "trigger test") is None
     store.update_device("CCCCCCCC", ver=None)
     assert actions.private_mismatch(store, asker, "trigger private " + target) is None     # version not read
+
+
+def test_at_moment_turns_a_relative_or_local_time_into_the_epoch_the_node_reads():
+    from mccontrol import actions
+    assert actions.at_moment("at +2h reboot", now=1900000000) == "at 1900007200 reboot"
+    assert actions.at_moment("AT  +30m  get stats", now=1900000000) == "at 1900001800 get stats"
+    assert actions.at_moment("at +1d set txdelay 0.5", now=1900000000) == "at 1900086400 set txdelay 0.5"
+    import datetime
+    want = int(datetime.datetime(2026, 12, 16, 3, 0).timestamp())
+    assert actions.at_moment("at 2026-12-16 03:00 reboot") == f"at {want} reboot"
+    assert actions.at_moment("at 2026-12-16T03:00 reboot") == f"at {want} reboot"
+    for same in ("at 2026-13-40 03:00 reboot", "at +2h", "at 1900000000 reboot", "get stats", "at +2w ver"):
+        assert actions.at_moment(same, now=1900000000) == same

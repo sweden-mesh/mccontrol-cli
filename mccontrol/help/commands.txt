@@ -108,6 +108,12 @@ New with lou-21:
                            second report. 0 switches each off. "get
                            announce.low" reads it (see [[meshonly]])
 
+New with lou-23:
+
+  at <time> <command>      the node holds the command and runs it then;
+                           "at" lists, "at cancel <number>" drops one
+                           (see [[at]])
+
 On the node's console only, never over the plane:
 
   set cmd.debug on|off     prints one line, "mcc: ...", for each command

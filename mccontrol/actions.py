@@ -3,6 +3,7 @@
 import datetime
 import os
 import random
+import re
 import time
 
 from . import beacon, book, commands, denylist, envelope, firmware, history, mcc3, mesh, nodestats, plane, silence, store as _store, transport
@@ -259,6 +260,29 @@ def act(store, command, devices, label, dry_run=False, wait_secs=None, progress=
     return None, None, answers, lines
 
 
+AT_RELATIVE = re.compile(r"at \+([0-9]{1,6})([mhd]) (.+)", re.IGNORECASE)
+AT_LOCAL = re.compile(r"at ([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}) (.+)", re.IGNORECASE)
+AT_UNIT_SECS = {"m": 60, "h": 3600, "d": 86400}
+
+
+def at_moment(command, now=None):
+    """`at +<n>m|h|d <command>` or `at <YYYY-MM-DD> <HH:MM> <command>` (this computer's local time)
+    as the node reads it, `at <epoch> <command>` (lou-23). Anything else comes back unchanged."""
+    text = " ".join((command or "").split())
+    m = AT_RELATIVE.fullmatch(text)
+    if m:
+        now = int(time.time()) if now is None else now
+        return f"at {now + int(m.group(1)) * AT_UNIT_SECS[m.group(2).lower()]} {m.group(3)}"
+    m = AT_LOCAL.fullmatch(text)
+    if m:
+        try:
+            moment = datetime.datetime.strptime(f"{m.group(1)} {m.group(2)}", "%Y-%m-%d %H:%M")
+        except ValueError:
+            return command
+        return f"at {int(moment.timestamp())} {m.group(3)}"
+    return command
+
+
 def send(store, command, device=None, region=None, dry_run=False, wait_secs=None, progress=None, script=None,
          via="mqtt", county=None, relay=None, route="direct", path=None):
     """Sign and send `command` to one device; with `region` (an IATA code) or `county` (a
@@ -277,6 +301,7 @@ def send(store, command, device=None, region=None, dry_run=False, wait_secs=None
     # ahead (lou-21, either road).
     if " ".join((command or "").split()).lower() == "time now":
         command = f"time {int(time.time())}"
+    command = at_moment(command)
     if via == RELAY_ROAD:
         if device is None:
             raise envelope.EnvelopeError(RELAY_ONE_NODE)

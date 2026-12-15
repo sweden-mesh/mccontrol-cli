@@ -83,8 +83,26 @@ def test_lou_22_asrc_matches_the_firmwares_verdicts():
     _check("command-verdicts-lou-22-asrc.txt", "esp32s3-v1.18.0-lou-22rc-asrc-observer-1a2b3c4d")
 
 
+def test_lou_23_asarrc_matches_the_firmwares_verdicts():
+    """Copied from the `at` work branch (feature/l23-3-at): `at` alone, `at cancel <counter>`, and
+    `at <epoch> <command>` with the held command judged as itself, less what `at` may never hold."""
+    _check("command-verdicts-lou-23-asarrc.txt", "esp32s3-v1.18.0-lou-23rc-asarrc-observer-1a2b3c4d")
+
+
+def test_lou_23_asrc_matches_the_firmwares_verdicts():
+    """Without auto-reply an `at` may not hold its triggers or settings either."""
+    _check("command-verdicts-lou-23-asrc.txt", "esp32s3-v1.18.0-lou-23rc-asrc-observer-1a2b3c4d")
+
+
+def test_lou_22_refuses_every_at():
+    lines = [l.strip() for l in (pathlib.Path(__file__).parent / "data" / "command-verdicts-lou-23-asarrc.txt").read_text().splitlines() if l.strip()]
+    ats = [c for _v, c in (l.split("|", 1) for l in lines) if c.lower() == "at" or c.lower().startswith("at ")]
+    assert len(ats) > 20
+    assert [c for c in ats if firmware.admits("esp32s3-v1.18.0-lou-22-asarrc-observer-1a2b3c4d", c)] == []
+
+
 def test_the_deny_list_matches_the_newest_firmware_line_for_line():
-    lines = [l.strip() for l in (pathlib.Path(__file__).parent / "data" / "command-verdicts-lou-22-asarrc.txt").read_text().splitlines() if l.strip()]
+    lines = [l.strip() for l in (pathlib.Path(__file__).parent / "data" / "command-verdicts-lou-23-asarrc.txt").read_text().splitlines() if l.strip()]
     wrong = [(c, v) for v, c in (l.split("|", 1) for l in lines)
              if (denylist.refusal(c) is None) != (v == "allowed")]
     assert wrong == [], wrong

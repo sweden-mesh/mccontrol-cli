@@ -1,0 +1,34 @@
+A command that runs later (at)
+
+From lou-23 a node can hold a signed command and run it at a moment you
+choose: a reboot at three in the night, a setting changed while you are
+away. Nothing has to reach the node at that moment.
+
+Send it
+  at +2h reboot               in two hours (m minutes, h hours, d days)
+  at 2026-12-16 03:00 reboot  at that time on this computer's clock
+  at 1797386400 reboot        at that moment in Unix time
+  The tool turns the first two into the third before signing, and the
+  node answers "OK - held as <number>, runs at <time>". Keep the number:
+  it is how you cancel.
+
+See and cancel
+  at                          what the node holds, and the last results
+  at cancel <number>          drop one before it runs
+
+What it holds
+  The node holds at most 4 commands, at most 7 days ahead. It judges the
+  held command by the deny list when it arrives and again when it runs,
+  so a command refused now is refused at once. It never holds a
+  transmission (trigger, advert): many nodes sending at the same moment
+  collide. Nor the clock (clock, time), another at, rekey or cmd ping.
+
+The clock
+  The node needs a clock that has been set (time now sets it; see
+  [[mesh]]). A node whose clock jumps forward
+  still waits the whole time it was told to: it must also have been up
+  that long. After a restart a held command less than an hour late
+  runs; a later one is dropped. Each runs once.
+
+A node older than lou-23 does not know at; the tool says so before
+signing. See [[commands]].

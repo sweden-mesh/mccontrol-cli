@@ -367,6 +367,10 @@
   {
    "text": "filter",
    "exact": false
+  },
+  {
+   "text": "at",
+   "exact": false
   }
  ],
  "broadcast_refused": [
@@ -406,5 +410,49 @@
   "slot_credential": "denied: a broker slot's credential",
   "no_setting": "names no setting",
   "not_admitted": "not a command the control plane admits"
+ },
+ "at": {
+  "rule": "see denylist.at_form and at_refusal, after the clock step and before the families: a command (runs of space made one) that is `at`, any case, or starts with `at `. `at` alone lists; `at cancel <digits>` cancels; `at <digits> <command>` holds `command`; 1-11 digits of at most 4294967295, anything else is bad. A held command starting with an inner_refused word (whole: its end or a space after it, any case) is refused with held_word; else it is judged by the whole deny list and its refusal given with held. From lou-23 (firmware.json arrived `at`)",
+  "inner_refused": [
+   {
+    "word": "at",
+    "why": "an `at` cannot hold another"
+   },
+   {
+    "word": "rekey",
+    "why": "the command key is changed now or not at all"
+   },
+   {
+    "word": "trigger",
+    "why": "a transmission: many nodes sending at one moment collide"
+   },
+   {
+    "word": "advert",
+    "why": "a transmission: many nodes sending at one moment collide"
+   },
+   {
+    "word": "advert.zerohop",
+    "why": "a transmission: many nodes sending at one moment collide"
+   },
+   {
+    "word": "clock",
+    "why": "the clock that decides when it runs"
+   },
+   {
+    "word": "time",
+    "why": "the clock that decides when it runs"
+   },
+   {
+    "word": "cmd ping",
+    "why": "its answer comes back now, not later"
+   }
+  ],
+  "held_max": 4,
+  "ahead_max_secs": 604800,
+  "messages": {
+   "bad": "not an at the node reads: at alone lists, at cancel <counter> drops one, at <epoch> <command> holds one",
+   "held_word": "denied: at cannot hold {word}: {why}",
+   "held": "the held command: {refusal}"
+  }
  }
 }

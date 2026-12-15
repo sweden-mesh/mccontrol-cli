@@ -77,6 +77,7 @@ VERBS = (
     ("ota update", True),               # lou-19: one node at a time, see BROADCAST_REFUSED
     ("advert", True), ("advert.zerohop", True),   # lou-21: one remote advert per 30 minutes, the node's limit
     ("filter", False),             # lou-21: the forwarding filter, read, added and switched live
+    ("at", False),                 # lou-23: a held command (at_form, before this table)
 )
 
 # What the broadcast topic refuses besides a transmit (`mqttCtrlBroadcastRefused`, lou-19):
@@ -122,6 +123,9 @@ def refusal(command):
     low = text.lower()
     if clock_step(text):
         return None                    # lou-21: a clock step on either road, either way (below)
+    held = at_form(text)
+    if held is not None:
+        return at_refusal(held)
     for prefix, why in DENIED_FAMILIES:
         if _boundary(text, prefix):
             return f"denied: {why}"
@@ -136,6 +140,78 @@ def refusal(command):
         if (low == verb) if exact else _boundary(text, verb):
             return None
     return "not a command the control plane admits"
+
+
+# -- `at`: a command held to run later (lou-23, the firmware's AtLogic.h) ------------------------
+#
+# `at` alone lists what the node holds, `at cancel <counter>` drops one, and
+# `at <epoch> <command>` holds `command` until that moment. The held command is judged by every
+# rule above, when it arrives and again when it runs; `at` adds a few it may never hold
+# (`atInnerRefused`): a transmission (many nodes on the air at one moment is the collision this
+# project exists to avoid), the clock, `at` itself, `rekey` and `cmd ping`. The words are matched
+# whole, any case, as the node does. The node itself says no to a moment that has passed, one more
+# than 7 days ahead, a fifth held command, or a clock it does not trust; it knows its own clock.
+AT_INNER_REFUSED = (
+    ("at", "an `at` cannot hold another"),
+    ("rekey", "the command key is changed now or not at all"),
+    ("trigger", "a transmission: many nodes sending at one moment collide"),
+    ("advert", "a transmission: many nodes sending at one moment collide"),
+    ("advert.zerohop", "a transmission: many nodes sending at one moment collide"),
+    ("clock", "the clock that decides when it runs"),
+    ("time", "the clock that decides when it runs"),
+    ("cmd ping", "its answer comes back now, not later"),
+)
+AT_HELD_MAX = 4
+AT_AHEAD_MAX_SECS = 7 * 86400
+AT_USAGE = "at alone lists, at cancel <counter> drops one, at <epoch> <command> holds one"
+
+
+def _word_is(text, word):
+    """`atWordIs`: `text` begins with `word`, any case, followed by its end or a space."""
+    return text.lower().startswith(word) and (len(text) == len(word) or text[len(word)] == " ")
+
+
+def at_form(command):
+    """The firmware's `atParse`, on a command with its spaces made single: None when `command`
+    is no `at`; else ("list",), ("cancel", counter), ("hold", epoch, held command) or ("bad",)."""
+    text = " ".join((command or "").split())
+    if not _word_is(text, "at"):
+        return None
+    if len(text) == 2:
+        return ("list",)
+    rest = text[3:]
+    cancel = _word_is(rest, "cancel")
+    if cancel:
+        rest = rest[7:]
+    m = re.match(r"[0-9]+", rest)
+    if m is None or len(m.group()) > 11 or int(m.group()) > 0xFFFFFFFF:
+        return ("bad",)
+    number, tail = int(m.group()), rest[m.end():]
+    if cancel:
+        return ("cancel", number) if tail == "" else ("bad",)
+    if len(tail) < 2 or tail[0] != " ":
+        return ("bad",)
+    return ("hold", number, tail[1:])
+
+
+def at_refusal(form):
+    """Why the firmware refuses an `at` (`at_form`'s answer), or None."""
+    if form[0] in ("list", "cancel"):
+        return None
+    if form[0] == "bad":
+        return f"not an at the node reads: {AT_USAGE}"
+    inner = form[2]
+    for word, why in AT_INNER_REFUSED:
+        if _word_is(inner, word):
+            return f"denied: at cannot hold {word}: {why}"
+    why = refusal(inner)
+    return None if why is None else f"the held command: {why}"
+
+
+def at_inner(command):
+    """The command an `at <epoch> <command>` holds, or None."""
+    form = at_form(command)
+    return form[2] if form is not None and form[0] == "hold" else None
 
 
 # -- the mesh road (OTM-1 firmware, lou-19; operator ruling 2026-11-16) ------------------------

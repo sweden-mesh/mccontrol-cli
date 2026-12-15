@@ -31,6 +31,7 @@ The sets are taken from the firmware's own history (`src/helpers/MqttControlLogi
           From lou-19 an `rc` image also takes the plane's commands over the mesh (OTM-1),
           and an `rc` image without the Observer bridge (no `-observer` in its version)
           takes them over the mesh alone: it is "mesh only".
+  lou-23  `at`: a command held on the node to run at a set moment (L23-3).
 """
 import re
 
@@ -55,6 +56,7 @@ ADMITTED = (
     ("lou-20", 20, None),
     ("lou-21", 21, None),
     ("lou-22", 22, None),
+    ("lou-23", 23, None),
 )
 
 FEATURE_TOKENS = ("as", "ar", "rc", "asar", "asrc", "arrc", "asarrc")
@@ -75,7 +77,8 @@ ARRIVED = {"mqtt.cmd ping": 12, "cmd ping": 20, "ota update": 19,
            "get cutoff": 21, "set cutoff": 21, "get watchdog": 21, "set watchdog": 21,
            "get advert.spread": 21, "set advert.spread": 21, "get advert.limit": 21, "set advert.limit": 21,
            "get clock.mesh": 21, "set clock.mesh": 21, "get retx": 21, "set retx": 21, "filter": 21,
-           "region client-default": 22, "region beacon": 22}
+           "region client-default": 22, "region beacon": 22,
+           "at": 23}  # `at`, `at cancel <counter>`, `at <epoch> <command>` (denylist.at_form)
 
 # The first revision that opens a v2 envelope.
 V2_FROM = 13
@@ -195,7 +198,8 @@ def admits(version_text, command):
     if not has(version_text, "rc"):
         return False
     text = " ".join((command or "").split())
-    if not has(version_text, "ar") and any(_boundary(text, f) for f in AUTOREPLY_FAMILIES):
+    held = denylist.at_inner(text)          # lou-23: what an `at` holds is judged as itself
+    if not has(version_text, "ar") and any(_boundary(held or text, f) for f in AUTOREPLY_FAMILIES):
         return False
     return _row_admits(entry_for(version_text), command)
 

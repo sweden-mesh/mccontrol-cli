@@ -125,3 +125,14 @@ def test_a_setting_with_a_value_arrives_with_its_name():
     assert firmware.arrived_in("set announce.lowx 1") == 0       # the name ends at a space or a dot
     assert firmware.arrived_in("get relay.guest") == 21 and firmware.arrived_in("get relay") == 20
     assert firmware.arrived_in("set relay  any") == 21 and firmware.arrived_in("ver") == 0
+
+
+def test_at_arrives_in_lou_23_and_holds_only_what_the_image_admits():
+    new, old = "esp32s3-v1.18.0-lou-23-asarrc-observer-1a2b3c4d", "esp32s3-v1.18.0-lou-22-asarrc-observer-1a2b3c4d"
+    for c in ("at", "at cancel 3", "at 1900000000 reboot"):
+        assert firmware.admits(new, c) and not firmware.admits(old, c), c
+    assert firmware.arrived_in("at 1900000000 get advert.spread") == 23
+    rc = "esp32s3-v1.18.0-lou-23-asrc-observer-1a2b3c4d"
+    assert firmware.admits(new, "at 1900000000 set autoreply on")
+    assert not firmware.admits(rc, "at 1900000000 set autoreply on")
+    assert firmware.admits(rc, "at 1900000000 get stats")

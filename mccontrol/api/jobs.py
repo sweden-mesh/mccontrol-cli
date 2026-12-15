@@ -294,6 +294,7 @@ def start_send(ctx, _p, _q, body):
     command = " ".join((body.get("command") or "").split()) if isinstance(body.get("command"), str) else ""
     if not command:
         raise bad("command is required")
+    command = actions.at_moment(command)    # `at +2h ...` as the node reads it, before the deny list
     devices, area = _targets(ctx, body)
     via = _via(body, devices, area)
     through = _relay(ctx, body, via, devices)
@@ -394,7 +395,7 @@ def start_run_set(ctx, _p, _q, body):
     steps = ctx.store.sets().get(name)
     if not steps:
         raise not_found(f"no set named {name!r}")
-    steps = actions.fill(steps, body.get("arg") or "")
+    steps = [actions.at_moment(s) for s in actions.fill(steps, body.get("arg") or "")]
     devices, area = _targets(ctx, body)
     _vet(ctx, steps, area, body)
     dry, wait = bool(body.get("dry_run")), _wait(body)

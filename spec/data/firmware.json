@@ -62,8 +62,8 @@
    "admitted": null
   },
   {
-   "tag": "lou-22",
-   "number": 22,
+   "tag": "lou-23",
+   "number": 23,
    "admitted": null
   }
  ],
@@ -120,8 +120,7 @@
   "get retx": 21,
   "set retx": 21,
   "filter": 21,
-  "region client-default": 22,
-  "region beacon": 22
+  "at": 23
  },
  "v2_from": 13,
  "utf8_from": 17,

@@ -260,6 +260,9 @@ def test_a_send_is_refused_before_anything_is_signed(api):
     assert status == 400 and body["error"]["code"] == "refused" and "denied" in body["error"]["message"]
     status, body = call(url, "POST", "/jobs/send", {"command": "trigger test", "region": "JKG"})
     assert status == 400 and "transmits" in body["error"]["message"]
+    # lou-23: `at +2h` is turned into the epoch first, then the command it holds is judged
+    status, body = call(url, "POST", "/jobs/send", {"command": "at +2h set prv.key 00", "devices": ["meadow"]})
+    assert status == 400 and "the held command: denied" in body["error"]["message"]
     # a restart goes to an area one node at a time, spaced (actions.pause): asked first, as for one node
     status, body = call(url, "POST", "/jobs/send", {"command": "ota update", "region": "JKG"})
     assert status == 409 and body["error"]["code"] == "confirm_required"

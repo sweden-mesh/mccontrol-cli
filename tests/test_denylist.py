@@ -94,3 +94,55 @@ def test_reboot_travels_to_one_node_and_never_as_a_broadcast():
     assert "one node at a time" in denylist.broadcast_refusal(" Reboot ")
     assert denylist.broadcast_refusal("reboot now") is None        # denied outright, not a verb
     assert denylist.broadcast_refusal("clkreboot") is None
+
+
+# -- `at`: a held command (lou-23, the firmware's AtLogic.h) ---------------------------------
+
+def test_at_lists_and_cancels():
+    assert denylist.refusal("at") is None
+    assert denylist.refusal("AT") is None
+    assert denylist.refusal("at cancel 17") is None
+    assert denylist.at_form("at cancel 17") == ("cancel", 17)
+
+
+def test_at_holds_what_the_deny_list_admits_and_nothing_else():
+    assert denylist.refusal("at 1900000000 reboot") is None
+    assert denylist.refusal("at 1900000000 set txdelay 0.5") is None
+    assert denylist.at_form("at 1900000000 set txdelay 0.5") == ("hold", 1900000000, "set txdelay 0.5")
+    assert denylist.refusal("at 1900000000 set prv.key 00").startswith("the held command: denied")
+    assert denylist.refusal("at 1900000000 erase").startswith("the held command: denied")
+
+
+def test_at_never_holds_a_transmission_the_clock_itself_rekey_or_a_ping():
+    for inner in ("trigger test", "advert", "advert.zerohop", "clock sync", "time 1900000000",
+                  "at 1900000001 ver", "rekey 00", "cmd ping", "TRIGGER test"):
+        why = denylist.refusal(f"at 1900000000 {inner}")
+        assert why and why.startswith("denied: at cannot hold"), (inner, why)
+    # whole words: a setting that only begins with one is judged as itself
+    assert denylist.refusal("at 1900000000 get advert.interval") is None
+
+
+def test_an_at_the_node_cannot_read_is_refused():
+    for bad in ("at 1900000000", "at cancel", "at cancel x", "at cancel 1 2", "at x ver",
+                "at 99999999999 ver", "at 4294967296 ver", "at 123456789012 ver", "at +2h ver",
+                "at 1900000000x ver", "at cancel 3x"):
+        assert denylist.at_form(bad) == ("bad",), bad
+        assert denylist.refusal(bad).startswith("not an at"), bad
+    assert denylist.at_form("at 4294967295 ver") == ("hold", 4294967295, "ver")
+    assert denylist.at_form("atx") is None and denylist.refusal("atx") is not None
+    assert denylist.at_form("at.x") is None
+
+
+def test_at_inner():
+    assert denylist.at_inner("at  1900000000   get  stats") == "get stats"
+    assert denylist.at_inner("at cancel 3") is None
+    assert denylist.at_inner("get stats") is None
+
+
+def test_send_turns_a_relative_at_into_the_epoch_before_the_deny_list_judges_it(tmp_path):
+    from mccontrol import store as _store
+    store = _store.Store(tmp_path / "home")
+    store.create_key()
+    store.add_device("MAST", "A1B2C3D4", "JKG")
+    with pytest.raises(envelope.EnvelopeError, match=r"would refuse 'at [0-9]{10} set repeat off': the held command: denied"):
+        actions.send(store, "at +2h set repeat off", device=store.device("mast"), dry_run=True)

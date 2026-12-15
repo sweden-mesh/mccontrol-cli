@@ -97,6 +97,23 @@ def data():
                 "no_setting": "names no setting",
                 "not_admitted": "not a command the control plane admits",
             },
+            "at": {
+                "rule": "see denylist.at_form and at_refusal, after the clock step and before the families: "
+                        "a command (runs of space made one) that is `at`, any case, or starts with `at `. "
+                        "`at` alone lists; `at cancel <digits>` cancels; `at <digits> <command>` holds "
+                        "`command`; 1-11 digits of at most 4294967295, anything else is bad. A held command "
+                        "starting with an inner_refused word (whole: its end or a space after it, any case) "
+                        "is refused with held_word; else it is judged by the whole deny list and its refusal "
+                        "given with held. From lou-23 (firmware.json arrived `at`)",
+                "inner_refused": [{"word": w, "why": y} for w, y in denylist.AT_INNER_REFUSED],
+                "held_max": denylist.AT_HELD_MAX,
+                "ahead_max_secs": denylist.AT_AHEAD_MAX_SECS,
+                "messages": {
+                    "bad": "not an at the node reads: " + denylist.AT_USAGE,
+                    "held_word": "denied: at cannot hold {word}: {why}",
+                    "held": "the held command: {refusal}",
+                },
+            },
         },
         "results.json": {
             "_source": _source("mccontrol/envelope.py", "mccontrol/mcc3.py"),
@@ -471,6 +488,10 @@ CHECK_COMMANDS = (
     "set tx 22", "set txdelay 0.5", "tempradio x",
     "set relay own", "set relay off", "get relay", "set cmd.relay own",
     "set relay any", "get relay.guest", "set relay.guest 10",
+    "at", "AT", "at cancel 3", "at cancel", "at 1900000000 reboot", "at  1900000000  get stats",
+    "at 1900000000 trigger test", "at 1900000000 advert.zerohop", "at 1900000000 get advert.interval",
+    "at 1900000000 time 1900000000", "at 1900000000 at 1 ver", "at 1900000000 set prv.key 00",
+    "at 1900000000", "at x ver", "at 4294967296 ver", "atx",
 )
 
 CHECK_VERSIONS = (
@@ -498,6 +519,8 @@ CHECK_VERSIONS = (
     "nrf52840-v1.18.0-lou-21-ar-1a2b3c4",
     "esp32s3-v1.18.0-lou-21-observer-1a2b3c4",
     "esp32s3-v1.18.0-lou-19-ar-1a2b3c4d",
+    "esp32s3-v1.18.0-lou-23-asarrc-observer-1a2b3c4",
+    "esp32s3-v1.18.0-lou-23-asrc-observer-1a2b3c4",
     "esp32s3-v1.18.0-lou-18-rc-1a2b3c4d",
     "esp32s3-v1.18.0-lou-20-arrc-observer-1a2b3c4d",
     "nrf52-v1.18.0-lou-20-rc-1a2b3c4d",
@@ -505,7 +528,8 @@ CHECK_VERSIONS = (
 
 FIRMWARE_COMMANDS = ("ver", "get autoreply", "set autoreply on", "trigger test", "region", "cmd ping",
                      "get stats", "set txdelay 0.5", "get txdelay", "set prv.key 00", "ota update",
-                     "set relay own", "get relay", "set relay any", "get relay.guest")
+                     "set relay own", "get relay", "set relay any", "get relay.guest",
+                     "at", "at 1900000000 reboot", "at 1900000000 set autoreply on")
 
 FACT_ANSWERS = (
     ("ver", "> esp32s3-v1.17.1-lou-18-arrc-observer-1a2b3c4d"),
