@@ -227,6 +227,7 @@ def lacks(version_text, command):
     if not has(version_text, "rc"):
         return "rc"
     text = " ".join((command or "").split())
+    text = denylist.at_inner(text) or text       # lou-23: what an `at` holds, as itself
     if not has(version_text, "ar") and any(_boundary(text, f) for f in AUTOREPLY_FAMILIES):
         return "ar"
     return None

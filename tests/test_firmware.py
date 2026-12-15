@@ -136,3 +136,9 @@ def test_at_arrives_in_lou_23_and_holds_only_what_the_image_admits():
     assert firmware.admits(new, "at 1900000000 set autoreply on")
     assert not firmware.admits(rc, "at 1900000000 set autoreply on")
     assert firmware.admits(rc, "at 1900000000 get stats")
+
+
+def test_an_at_holding_an_autoreply_command_names_the_missing_feature():
+    rc = "esp32s3-v1.18.0-lou-23-asrc-observer-1a2b3c4d"
+    assert firmware.lacks(rc, "at 1900000000 set autoreply on") == "ar"
+    assert firmware.lacks(rc, "at 1900000000 get stats") is None

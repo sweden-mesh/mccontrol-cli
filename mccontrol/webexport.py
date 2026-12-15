@@ -491,7 +491,8 @@ CHECK_COMMANDS = (
     "at", "AT", "at cancel 3", "at cancel", "at 1900000000 reboot", "at  1900000000  get stats",
     "at 1900000000 trigger test", "at 1900000000 advert.zerohop", "at 1900000000 get advert.interval",
     "at 1900000000 time 1900000000", "at 1900000000 at 1 ver", "at 1900000000 set prv.key 00",
-    "at 1900000000", "at x ver", "at 4294967296 ver", "atx",
+    "at 1900000000", "at x ver", "at 4294967296 ver", "atx", "at cancel 3x", "at 1900000000x ver",
+    "at 1900000000 TRIGGER test",
 )
 
 CHECK_VERSIONS = (
