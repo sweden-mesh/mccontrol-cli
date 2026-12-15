@@ -473,6 +473,8 @@ MESH_CHECK_COMMANDS = (
     "time 1795000000", "time 12", "time 1795000000 x", "SET WIFI.SSID HomeNet", "set cmd on", "set cmd on mqtt-meshcore.louie.se", "set cmd off",
     "set cmd.pubkey AA", "set cmd.mesh on", "get wifi.ssid", "get wifi.pwd", "set mqtt1.server x.se",
     "OTA CHECK", "cmd ping", "reboot", "SET MQTT3.PORT 1883", "set mqttx.preset a", "set mqtt1",
+    "at 1900000000 ota check", "AT 1900000000 OTA UPDATE", "at 1900000000 set mqtt1.preset a",
+    "at 1900000000 get name", "at 1900000000 ota checkx", "at 1900000000 set wifi.ssid HomeNet",
 )
 
 

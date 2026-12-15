@@ -4919,6 +4919,36 @@
     "command": "set mqtt1",
     "uplink": null,
     "mesh_only": null
+   },
+   {
+    "command": "at 1900000000 ota check",
+    "uplink": null,
+    "mesh_only": "denied: a mesh-only node has no Wi-Fi or MQTT; the firmware refuses it there (not-allowed)"
+   },
+   {
+    "command": "AT 1900000000 OTA UPDATE",
+    "uplink": null,
+    "mesh_only": "denied: a mesh-only node has no Wi-Fi or MQTT; the firmware refuses it there (not-allowed)"
+   },
+   {
+    "command": "at 1900000000 set mqtt1.preset a",
+    "uplink": null,
+    "mesh_only": "denied: a mesh-only node has no Wi-Fi or MQTT; the firmware refuses it there (not-allowed)"
+   },
+   {
+    "command": "at 1900000000 get name",
+    "uplink": null,
+    "mesh_only": null
+   },
+   {
+    "command": "at 1900000000 ota checkx",
+    "uplink": "the held command: not a command the control plane admits",
+    "mesh_only": "the held command: not a command the control plane admits"
+   },
+   {
+    "command": "at 1900000000 set wifi.ssid HomeNet",
+    "uplink": "the held command: denied: which network the node is on",
+    "mesh_only": "the held command: denied: which network the node is on"
    }
   ],
   "firmware": [
