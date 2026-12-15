@@ -484,6 +484,9 @@ def _start_discover_alive(ctx, body):
                                       progress=ticker(job, lambda n: f"{n} of your nodes alive"))
         for e in part:
             said = f"{e['state']} {e['version']}".strip()
+            runs = (e.get("alive") or {}).get("at_results") or []
+            if runs:                    # lou-23: the newest at run the alive message carried
+                said += ", " + actions.at_run_line(runs[0])
             if e.get("heard"):          # a node without Wi-Fi, from the announce one of our nodes caught
                 h = e["heard"]
                 said = ", ".join(x for x in (f"heard by {h['by_name'] or h['by']}",

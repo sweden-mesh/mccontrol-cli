@@ -3,6 +3,7 @@
 outcome; the design note's own worked vectors (planning/firmware/iata2-design-20261118.md §8)
 are pinned here as literals, so the spec cannot drift from them unnoticed."""
 import json
+import struct
 import pathlib
 
 import pytest
@@ -386,3 +387,36 @@ def test_the_alive_battery_byte():
     assert mcc3.alive_battery_byte(2519) == 1 and mcc3.alive_battery_byte(1200) == 1
     assert mcc3.alive_battery_byte(7600) == 255 and mcc3.alive_battery_byte(12000) == 255
     assert mcc3.alive_battery_mv(0) is None and mcc3.alive_battery_mv(255) == 7600
+
+
+def _alive_with_tail(tail):
+    """An alive whose plaintext after the name is `tail` (to forge a count the runs do not fill)."""
+    f = V["alive"][0]["fields"]
+    plain = (struct.pack("<IIIIII", f["boot"], f["sequence"], f["uptime"], f["clock"], f["last_counter"],
+                         f["interval"]) + bytes([f["flags"], f["mesh"]]) + bytes.fromhex(f["fingerprint"])
+             + bytes([f["via"], 0]) + mcc3._lp(f["version"], 31) + mcc3._lp(f["region"], 29)
+             + mcc3._lp(f["name"], 32) + tail)
+    nonce = bytes(12)
+    header = bytes([mcc3.KIND_ALIVE]) + nonce
+    sealed, tag = mcc3._aead(K["alive"], nonce, header).encrypt_and_digest(plain.ljust(mcc3.ALIVE_PLAIN, b"\0"))
+    return mcc3.b64(header + sealed + tag)
+
+
+def test_an_alive_without_at_runs_reads_none_and_a_forged_count_is_refused():
+    # Before lou-23 the byte after the name is padding: no runs.
+    assert mcc3.open_alive(K, _alive_with_tail(b""))["at_results"] == []
+    one = struct.pack("<II", 7, 1795000000) + b"\x02OK"
+    assert mcc3.open_alive(K, _alive_with_tail(b"\x01" + one))["at_results"] == [
+        {"id": 7, "ran": 1795000000, "text": "OK"}]
+    # 255 runs cannot fit in what is left; nor can a 255-byte answer.
+    for tail in (b"\xff", b"\x01" + struct.pack("<II", 7, 1) + b"\xff"):
+        with pytest.raises(mcc3.Refused) as exc:
+            mcc3.open_alive(K, _alive_with_tail(tail))
+        assert exc.value.outcome == "bad-fields"
+
+
+def test_at_runs_take_only_the_room_left():
+    f = {**V["alive"][0]["fields"], "version": "v" * 40, "region": "r" * 40, "name": "N" * 40,
+         "at_results": [{"id": i, "ran": 1795000000, "text": "t" * 40} for i in range(4)]}
+    runs = mcc3.open_alive(K, mcc3.seal_alive(K, f))["at_results"]
+    assert [len(r["text"]) for r in runs] == [23]

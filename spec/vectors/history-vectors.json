@@ -106,7 +106,8 @@
     "relay": false,
     "version": "lou-21",
     "region": "se-jkp",
-    "name": "Node-1"
+    "name": "Node-1",
+    "at_results": []
    }
   },
   {

@@ -824,7 +824,19 @@ def mcc3_vectors():
                     **{**base, "clock": 0, "flags": 0x06, "mesh": 0, "via": 1, "region": "",
                        "version": "v" * 40, "name": "SE-JKG-" + "Ö" * 20}),
               alive("relaying on: flags bit 4", 0x42, **{**base, "sequence": 2, "flags": 0x1A}),
-              alive("battery 3920 mV: byte 31 is 71 (lou-21)", 0x43, **{**base, "sequence": 3, "version": "lou-21", "battery_mv": 3920})]
+              alive("battery 3920 mV: byte 31 is 71 (lou-21)", 0x43, **{**base, "sequence": 3, "version": "lou-21", "battery_mv": 3920}),
+              alive("two at runs, newest first (lou-23)", 0x44,
+                    **{**base, "sequence": 4, "version": "lou-23", "at_results": [
+                        {"id": 12, "ran": 1795003600, "text": "OK"},
+                        {"id": 11, "ran": 1795000000, "text": "denied: at cannot hold advert"}]}),
+              alive("four at runs: the first cut to 40 bytes, the second to the room left, two do not fit (lou-23)", 0x45,
+                    **{**base, "sequence": 5, "version": "lou-23-arrc-0123456789abcdef", "name": "SE-JKG-Strandängen-0123",
+                       "at_results": [{"id": 40 - i, "ran": 1795000000 + i, "text": "Ö" * 19 + "x" * (4 - i)}
+                                      for i in range(4)]}),
+              alive("every field at its longest: one at run still fits, cut to 23 bytes (lou-23)", 0x46,
+                    **{**base, "sequence": 6, "version": "v" * 40, "region": "r" * 40, "name": "N" * 40,
+                       "at_results": [{"id": 1, "ran": 1795000000, "text": "t" * 40},
+                                      {"id": 0, "ran": 1795000000, "text": "OK"}]})]
 
     # Refusals: what each side gets back when it opens these. "node" opens with its seed and the
     # command key; "owner" with the 32-byte keys given.

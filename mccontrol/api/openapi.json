@@ -2506,7 +2506,7 @@
      "alive": {
       "type": "object",
       "nullable": true,
-      "description": "the last alive message of this node that opened with your key: state, at, version, region (its region home), name, boot, sequence, last_counter, flags, old_scheme, relay (it relays for its owner) ..."
+      "description": "the last alive message of this node that opened with your key: state, at, version, region (its region home), name, boot, sequence, last_counter, flags, old_scheme, relay (it relays for its owner), at_results (lou-23: the last at runs that fit, newest first, {id, ran, text}) ..."
      },
      "counter": {
       "type": "integer",

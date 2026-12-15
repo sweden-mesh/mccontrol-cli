@@ -121,6 +121,10 @@ SNR_NONE, PATH_NONE = 0x80, 0xFF
 # alive plaintext limits
 ALIVE_FLAG_RELAY = 0x10            # relaying is own, on an image that can relay
 ALIVE_MAX_VERSION, ALIVE_MAX_REGION, ALIVE_MAX_NAME = 31, 29, 32
+# lou-23: after the name, a count and as many of the last `at` runs as fit, newest first: number
+# (u32), time it ran (u32), the answer (1 + n, cut to the room left and to 40 bytes). Before
+# lou-23 the bytes there are padding, so the count reads 0 (operator 2026-12-15).
+ALIVE_AT_KEPT, ALIVE_AT_TEXT = 4, 40
 # The battery (lou-21, byte 31 of the alive's plaintext): 2500 + 20 x b mV, 0 no reading, 255 at
 # 7.6 V or more, a reading under 2520 mV as 1. Older nodes leave the byte 0.
 ALIVE_BATTERY_BASE_MV, ALIVE_BATTERY_STEP_MV = 2500, 20
@@ -630,13 +634,22 @@ def _lp(text, limit):
 def seal_alive(keys, fields, nonce=None):
     """The node's alive payload (for vectors and tests). `fields` as ALIVE_FIELDS; the
     fingerprint is 8 hex characters, the region is folded to lower case; `battery_mv` may be
-    left out (no reading)."""
+    left out (no reading), and so may `at_results` (lou-23: dicts of id, ran, text, newest first)."""
     f = fields
     plain = (struct.pack("<IIIIII", f["boot"], f["sequence"], f["uptime"], f["clock"], f["last_counter"],
                          f["interval"])
              + bytes([f["flags"], f["mesh"]]) + bytes.fromhex(f["fingerprint"]) + bytes([f["via"], alive_battery_byte(f.get("battery_mv"))])
              + _lp(f["version"], ALIVE_MAX_VERSION) + _lp(f["region"].lower(), ALIVE_MAX_REGION)
              + _lp(f["name"], ALIVE_MAX_NAME))
+    runs = b""
+    count = 0
+    for r in f.get("at_results", ())[:ALIVE_AT_KEPT]:
+        room = ALIVE_PLAIN - len(plain) - 1 - len(runs)
+        if room < 9:
+            break
+        runs += struct.pack("<II", r["id"], r["ran"]) + _lp(r["text"], min(room - 9, ALIVE_AT_TEXT))
+        count += 1
+    plain += bytes([count]) + runs
     nonce = secrets.token_bytes(NONCE_LEN) if nonce is None else nonce
     header = bytes([KIND_ALIVE]) + nonce
     sealed, tag = _aead(keys["alive"], nonce, header).encrypt_and_digest(_pad(plain, (ALIVE_PLAIN,)))
@@ -666,6 +679,16 @@ def open_alive(keys, payload):
             raise Refused("bad-fields")
         out[name] = p[at + 1:at + 1 + n].decode("utf-8", "replace")
         at += 1 + n
+    out["at_results"] = []
+    count = p[at] if at < ALIVE_PLAIN else 0
+    at += 1
+    for _ in range(count):
+        if at + 9 > ALIVE_PLAIN or at + 9 + p[at + 8] > ALIVE_PLAIN:
+            raise Refused("bad-fields")
+        run_id, ran = struct.unpack_from("<II", p, at)
+        n = p[at + 8]
+        out["at_results"].append({"id": run_id, "ran": ran, "text": p[at + 9:at + 9 + n].decode("utf-8", "replace")})
+        at += 9 + n
     return out
 
 

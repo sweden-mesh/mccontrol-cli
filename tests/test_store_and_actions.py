@@ -630,3 +630,17 @@ def test_at_moment_turns_a_relative_or_local_time_into_the_epoch_the_node_reads(
     assert actions.at_moment("at 2026-12-16T03:00 reboot") == f"at {want} reboot"
     for same in ("at 2026-13-40 03:00 reboot", "at +2h", "at 1900000000 reboot", "get stats", "at +2w ver"):
         assert actions.at_moment(same, now=1900000000) == same
+
+
+def test_an_alive_record_keeps_its_at_runs_and_names_the_newest():
+    import datetime
+    from mccontrol import actions
+    ran = int(datetime.datetime(2026, 12, 16, 3, 0).timestamp())
+    fields = {"boot": 1, "sequence": 1, "uptime": 1, "clock": 1, "last_counter": 1, "interval": 900, "flags": 0,
+              "mesh": 0, "fingerprint": "00000000", "version": "lou-23", "region": "", "name": "n",
+              "at_results": [{"id": 12, "ran": ran, "text": "OK"}]}
+    rec = actions._alive_record(fields, "online", ran)
+    assert rec["at_results"] == fields["at_results"]
+    assert actions._alive_record({**fields, "at_results": []}, "online", ran)["at_results"] == []
+    assert actions.at_run_line(rec["at_results"][0]) == "at #12 ran 2026-12-16 03:00: OK"
+    assert actions.at_run_line({"id": 1, "ran": 0, "text": ""}) == "at #1 ran ?: "

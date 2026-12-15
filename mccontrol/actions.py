@@ -1106,6 +1106,12 @@ def adopt(store, entry, name=""):
 ALIVE_STATES = {"ours": "online", "empty": "offline", "foreign": "not-yours"}
 
 
+def at_run_line(run):
+    """One `at` run from an alive message (lou-23): `at #12 ran 2026-12-16 03:00: OK`."""
+    when = datetime.datetime.fromtimestamp(run["ran"]).strftime("%Y-%m-%d %H:%M") if run["ran"] else "?"
+    return f"at #{run['id']} ran {when}: {run['text']}"
+
+
 def _alive_record(fields, state, at):
     rec = {"state": state, "at": datetime.datetime.fromtimestamp(at).replace(microsecond=0).isoformat(sep=" ")}
     if fields:
@@ -1114,6 +1120,7 @@ def _alive_record(fields, state, at):
         rec["old_scheme"] = bool(fields["flags"] & 1)
         rec["relay"] = bool(fields["flags"] & mcc3.ALIVE_FLAG_RELAY)     # it relays for its owner
         rec["battery_mv"] = fields.get("battery_mv")                     # lou-21; None: no reading
+        rec["at_results"] = fields.get("at_results") or []               # lou-23: the last at runs that fit
     return rec
 
 
