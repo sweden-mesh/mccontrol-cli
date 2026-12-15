@@ -107,6 +107,21 @@ def test_only_a_broker_slots_setting_needs_an_uplink(command):
     assert not denylist.needs_uplink(command)
 
 
+@pytest.mark.parametrize("command", ["at 1900000000 ota check", "at 1900000000 OTA CHECK",
+                                     "at +2h ota update", "at 1900000000 set mqtt1.preset a"])
+def test_a_mesh_only_node_refuses_an_at_holding_what_needs_an_uplink(command):
+    from mccontrol import actions
+    command = actions.at_moment(command)
+    assert denylist.needs_uplink(command)
+    assert "mesh-only" in denylist.mesh_refusal(command, mesh_only=True)
+    assert denylist.mesh_refusal(command) is None
+
+
+@pytest.mark.parametrize("command", ["at 1900000000 get name", "at 1900000000 ota checkx", "at"])
+def test_an_at_holding_what_needs_no_uplink_travels_mesh_only(command):
+    assert not denylist.needs_uplink(command)
+
+
 def test_with_an_uplink_the_mesh_road_reaches_the_broker_slots():
     assert denylist.mesh_refusal("set mqtt1.preset meshat.se") is None
     assert denylist.mesh_refusal("set mqtt2.server mqtt.example.org") is None

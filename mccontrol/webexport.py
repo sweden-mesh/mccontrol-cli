@@ -78,7 +78,8 @@ def data():
                         "case-sensitive, travels; anything else as the deny list says. On a mesh-only "
                         "device a needs_uplink command (whole, any case), a command starting with needs_uplink_slot_prefix, "
                         "a digit and a dot (any case), or an allowance command is refused "
-                        "with mesh_only_why, and the deny list applies in full",
+                        "with mesh_only_why, and the deny list applies in full; an at holding a command (see the at block) "
+                        "is judged so by the command it holds",
                 "allowance_with_value": list(denylist.MESH_ALLOWANCE_WITH_VALUE),
                 "allowance_exact": list(denylist.MESH_ALLOWANCE_EXACT),
                 "clock_step_pattern": "^" + denylist.MESH_CLOCK_STEP.pattern + "$",

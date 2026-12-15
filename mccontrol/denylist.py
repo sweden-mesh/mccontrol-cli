@@ -254,6 +254,9 @@ def mesh_allowed(command):
 
 
 def needs_uplink(command):
+    held = at_inner(command)   # lou-23: an `at` is judged by what it holds (operator 2026-12-15)
+    if held is not None:
+        return needs_uplink(held)
     text = " ".join((command or "").split()).lower()
     return (text in NEEDS_UPLINK or (text.startswith(NEEDS_UPLINK_SLOT_PREFIX)
                                      and re.match(r"[0-9]\.", text[len(NEEDS_UPLINK_SLOT_PREFIX):]) is not None))
