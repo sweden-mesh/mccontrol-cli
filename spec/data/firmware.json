@@ -62,6 +62,11 @@
    "admitted": null
   },
   {
+   "tag": "lou-22",
+   "number": 22,
+   "admitted": null
+  },
+  {
    "tag": "lou-23",
    "number": 23,
    "admitted": null
@@ -120,6 +125,8 @@
   "get retx": 21,
   "set retx": 21,
   "filter": 21,
+  "region client-default": 22,
+  "region beacon": 22,
   "at": 23,
   "get crash": 23,
   "get mqtt.stacks": 23,
