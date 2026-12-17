@@ -371,6 +371,10 @@
   {
    "text": "at",
    "exact": false
+  },
+  {
+   "text": "clear crash",
+   "exact": true
   }
  ],
  "broadcast_refused": [

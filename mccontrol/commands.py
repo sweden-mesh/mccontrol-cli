@@ -132,6 +132,7 @@ TABLE = (
     _c("set mqtt.packets", "MQTT", "choice", ON_OFF),
     _c("set mqtt.raw", "MQTT", "choice", ON_OFF),
     _c("set mqtt.neighbors", "MQTT", "choice", ON_OFF),
+    _c("set mqtt.selfheal", "MQTT", "choice", ON_OFF),   # lou-23: restart a stuck MQTT task (opt-in)
     _c("set relay", "MQTT", "choice", ("any", "own", "off")),
     _c("set relay.guest", "MQTT", "text", examples=("10", "0")),
     _c("set alive.interval", "MQTT", "text", examples=("15", "60")),
@@ -154,6 +155,7 @@ TABLE = (
     _c("clkreboot", "node"),
     _c("ota update", "node"),
     _c("clear stats", "node"),
+    _c("clear crash", "node"),                           # lou-23: erase the stored crash dump
     _c("neighbor.remove", "node", "text", examples=("<8 or 64 hex of the neighbour>",)),
     _c("powersaving", "node", "choice", ON_OFF),
     _c("gps", "node", "choice", ON_OFF),

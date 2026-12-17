@@ -124,7 +124,9 @@
   "get crash": 23,
   "get mqtt.stacks": 23,
   "get mqtt.selfheal": 23,
-  "get stack": 23
+  "get stack": 23,
+  "set mqtt.selfheal": 23,
+  "clear crash": 23
  },
  "v2_from": 13,
  "utf8_from": 17,

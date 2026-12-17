@@ -32,7 +32,8 @@ The sets are taken from the firmware's own history (`src/helpers/MqttControlLogi
           and an `rc` image without the Observer bridge (no `-observer` in its version)
           takes them over the mesh alone: it is "mesh only".
   lou-23  `at`: a command held on the node to run at a set moment (L23-3).
-          The reads `get crash`, `get mqtt.stacks`, `get mqtt.selfheal` (upstream) and `get stack`.
+          The reads `get crash`, `get mqtt.stacks`, `get mqtt.selfheal` (upstream) and `get stack`,
+          the switch `set mqtt.selfheal on|off`, and `clear crash` (operator 2026-12-17).
 """
 import re
 
@@ -56,6 +57,7 @@ ADMITTED = (
     ("lou-19", 19, None),
     ("lou-20", 20, None),
     ("lou-21", 21, None),
+    ("lou-22", 22, None),
     ("lou-23", 23, None),
 )
 
@@ -78,7 +80,8 @@ ARRIVED = {"mqtt.cmd ping": 12, "cmd ping": 20, "ota update": 19,
            "get advert.spread": 21, "set advert.spread": 21, "get advert.limit": 21, "set advert.limit": 21,
            "get clock.mesh": 21, "set clock.mesh": 21, "get retx": 21, "set retx": 21, "filter": 21,
            "region client-default": 22, "region beacon": 22,
-           "at": 23, "get crash": 23, "get mqtt.stacks": 23, "get mqtt.selfheal": 23, "get stack": 23}  # `at`, `at cancel <counter>`, `at <epoch> <command>` (denylist.at_form)
+           "at": 23, "get crash": 23, "get mqtt.stacks": 23, "get mqtt.selfheal": 23, "get stack": 23,
+           "set mqtt.selfheal": 23, "clear crash": 23}  # `at`, `at cancel <counter>`, `at <epoch> <command>` (denylist.at_form)
 
 # The first revision that opens a v2 envelope.
 V2_FROM = 13

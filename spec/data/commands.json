@@ -944,6 +944,17 @@
    "read": false
   },
   {
+   "text": "set mqtt.selfheal",
+   "group": "MQTT",
+   "kind": "choice",
+   "choices": [
+    "on",
+    "off"
+   ],
+   "examples": [],
+   "read": false
+  },
+  {
    "text": "set relay",
    "group": "MQTT",
    "kind": "choice",
@@ -1141,6 +1152,14 @@
   },
   {
    "text": "clear stats",
+   "group": "node",
+   "kind": "none",
+   "choices": [],
+   "examples": [],
+   "read": false
+  },
+  {
+   "text": "clear crash",
    "group": "node",
    "kind": "none",
    "choices": [],

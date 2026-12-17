@@ -78,6 +78,7 @@ VERBS = (
     ("advert", True), ("advert.zerohop", True),   # lou-21: one remote advert per 30 minutes, the node's limit
     ("filter", False),             # lou-21: the forwarding filter, read, added and switched live
     ("at", False),                 # lou-23: a held command (at_form, before this table)
+    ("clear crash", True),         # lou-23: erases the stored crash dump (operator 2026-12-17)
 )
 
 # What the broadcast topic refuses besides a transmit (`mqttCtrlBroadcastRefused`, lou-19):
