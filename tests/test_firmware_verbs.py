@@ -87,6 +87,8 @@ def _prefix_for(var, func):
         return "set mqtt1." if func.endswith("SetCmd") else "get mqtt1." if func.endswith("GetCmd") else None
     if var == "parts[1]":
         return "region "
+    if var == "sub" and func == "handleAutoScopeCommand":
+        return "region "                     # lou-22: region client-default, region beacon
     if var in ("command", "cmd"):
         return ""
     return None
@@ -140,7 +142,7 @@ def _samples(c):
     return [(c.text, None)]
 
 
-GENERIC = ("get ", "set ", "region", "")   # dispatchers: they match a line only as themselves
+GENERIC = ("get ", "set ", "region", "region ", "")   # dispatchers: they match a line only as themselves
 _SLOT = re.compile(r"\bmqtt[1-6]\.")
 
 

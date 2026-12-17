@@ -91,6 +91,8 @@ TABLE = (
     _c("region remove", "regions", "text", examples=("se06",)),
     _c("region default", "regions", "text", examples=("se-jkp",)),
     _c("region home", "regions", "text", examples=("se-jkp",)),
+    _c("region client-default", "regions", "text", examples=("se-jkp", "<check>", "<null>")),
+    _c("region beacon", "regions", "text", examples=("10", "60", "0")),
     _c("region save", "regions"),
     # tuning
     _c("set txdelay", "tuning", "text", examples=("0.5", "1.0")),

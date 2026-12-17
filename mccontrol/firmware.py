@@ -54,6 +54,7 @@ ADMITTED = (
     ("lou-19", 19, None),
     ("lou-20", 20, None),
     ("lou-21", 21, None),
+    ("lou-22", 22, None),
 )
 
 FEATURE_TOKENS = ("as", "ar", "rc", "asar", "asrc", "arrc", "asarrc")
@@ -73,7 +74,8 @@ ARRIVED = {"mqtt.cmd ping": 12, "cmd ping": 20, "ota update": 19,
            "time": 21,   # `time <epoch>` over MQTT (over the mesh from lou-20: denylist.MESH_CLOCK_STEP)
            "get cutoff": 21, "set cutoff": 21, "get watchdog": 21, "set watchdog": 21,
            "get advert.spread": 21, "set advert.spread": 21, "get advert.limit": 21, "set advert.limit": 21,
-           "get clock.mesh": 21, "set clock.mesh": 21, "get retx": 21, "set retx": 21, "filter": 21}
+           "get clock.mesh": 21, "set clock.mesh": 21, "get retx": 21, "set retx": 21, "filter": 21,
+           "region client-default": 22, "region beacon": 22}
 
 # The first revision that opens a v2 envelope.
 V2_FROM = 13
