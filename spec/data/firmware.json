@@ -120,7 +120,11 @@
   "get retx": 21,
   "set retx": 21,
   "filter": 21,
-  "at": 23
+  "at": 23,
+  "get crash": 23,
+  "get mqtt.stacks": 23,
+  "get mqtt.selfheal": 23,
+  "get stack": 23
  },
  "v2_from": 13,
  "utf8_from": 17,

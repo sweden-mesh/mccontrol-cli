@@ -152,6 +152,38 @@
    "read": true
   },
   {
+   "text": "get mqtt.stacks",
+   "group": "reads",
+   "kind": "none",
+   "choices": [],
+   "examples": [],
+   "read": true
+  },
+  {
+   "text": "get mqtt.selfheal",
+   "group": "reads",
+   "kind": "none",
+   "choices": [],
+   "examples": [],
+   "read": true
+  },
+  {
+   "text": "get crash",
+   "group": "reads",
+   "kind": "none",
+   "choices": [],
+   "examples": [],
+   "read": true
+  },
+  {
+   "text": "get stack",
+   "group": "reads",
+   "kind": "none",
+   "choices": [],
+   "examples": [],
+   "read": true
+  },
+  {
    "text": "get cmd",
    "group": "reads",
    "kind": "none",
