@@ -142,3 +142,12 @@ def test_an_at_holding_an_autoreply_command_names_the_missing_feature():
     rc = "esp32s3-v1.18.0-lou-23-asrc-observer-1a2b3c4d"
     assert firmware.lacks(rc, "at 1900000000 set autoreply on") == "ar"
     assert firmware.lacks(rc, "at 1900000000 get stats") is None
+
+
+def test_an_observers_short_alive_version_is_not_mesh_only():
+    # lou-22 and later carry an Observer's version in its alive as `o-lou-...` (MqttControlV3.h);
+    # read as mesh only, every lou-23 Observer was refused over MQTT (LOUTEST, 2026-12-20).
+    short = "o-lou-23rc2-asarrc-915d25df"
+    assert firmware.mesh_only(short) is False
+    assert firmware.revision(short) == 23 and firmware.relays(short)
+    assert firmware.mesh_only("lou-23rc2-asarrc-915d25df") is True

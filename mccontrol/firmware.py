@@ -119,6 +119,11 @@ def _text(version_text):
     """A version string in lower case. A node's alive names its version without the board and
     MeshCore prefix (`lou-20rc-arrc-observer-60407864`): read it as `-lou-...`, like `ver`'s."""
     text = (version_text or "").lower()
+    if text.startswith("o-lou-"):
+        # An Observer's alive from lou-22 names it with a leading `o-` and no `-observer`
+        # (`o-lou-23rc2-asarrc-915d25df`, MqttControlV3.h): read it as `-lou-...-observer-<hash>`.
+        head, _, tail = text[2:].rpartition("-")
+        text = f"{head}-observer-{tail}" if head else text[2:] + "-observer"
     return "-" + text if text.startswith("lou-") else text
 
 
