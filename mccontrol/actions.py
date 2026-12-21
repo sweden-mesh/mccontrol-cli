@@ -1270,6 +1270,122 @@ def _iso(at):
     return datetime.datetime.fromtimestamp(at).replace(microsecond=0).isoformat(sep=" ")
 
 
+# -- a node just added (W-75) -------------------------------------------------------------------
+
+CHECK_HISTORY_WAIT_SECS = 10.0
+NEVER_SEEN_ADVICE = ("on the node, over serial or its console: remote control on (set cmd on), your key as its owner "
+                     "key (set cmd.pubkey <your key>; 'mccontrol key' prints it), and Wi-Fi with MQTT working. "
+                     "'mccontrol discover' finds it once its alive comes")
+
+
+def _age(at, now):
+    from .directory import ago             # directory imports this module
+    return ago(_iso(at), datetime.datetime.fromtimestamp(now))
+
+
+@plane.run()             # one connection for the look and the two reads
+def check_added(store, device, wait_secs=None, progress=None, script=None, client_factory=None, now=None):
+    """What can be learnt of a node just added, at no cost on the air (W-75). Its alive is looked
+    up on the command server, the retained one first, then the server's sealed history (and its
+    entry in the shared node store): "last seen <age>" or "never seen". A node whose alive was
+    seen gets one `ver`, over MQTT only; a good answer gets one `get sensors`. One try each, no
+    loop. A node never seen, or seen only by its announce over the mesh (no Wi-Fi), gets no
+    command at all: never one over the mesh or a relay from here.
+
+    Returns `{node, name, seen, last_seen, outcome, ver, sensors, sent, lines}`: `seen` one of
+    `online`, `offline`, `not-yours`, `history`, `heard`, `never`, `unknown` (the command server
+    could not be reached), `skipped` (no whole key: lou-19 and older); `outcome` one of `never`,
+    `heard`, `silent`, `refused`, `answered`, `unknown`, `skipped`; `sent` the commands sent."""
+    name = device.get("name") or device["node"]
+    out = {"node": device["node"], "name": name, "seen": "skipped", "last_seen": None, "outcome": "skipped",
+           "ver": None, "sensors": None, "sent": [], "lines": []}
+    key = (device.get("key") or "").upper()
+    if len(key) != 64 or (faked(script) and client_factory is None):     # a scripted broker has no alive to read
+        return out
+    config, seed, cache = store.config(), store.seed(), store.ecdh_cache()
+    before = len(cache)
+    now = time.time() if now is None else now
+    lines = out["lines"]
+    try:
+        alive, entry = plane.retained(config, seed, cache, key, wait_secs=plane.RETAINED_WAIT_SECS,
+                                       client_factory=client_factory, store=store)
+        state, fields = alive or (None, None)
+        alive_at = heard_at = None
+        if state == "ours":
+            clock = fields.get("clock") or 0
+            alive_at = clock if 0 < now - clock < history.DROP_AFTER_SECS else now
+        elif state != "foreign":
+            got, _state = plane.fetch_history(config, [key], 0, wait_secs=CHECK_HISTORY_WAIT_SECS,
+                                              progress=progress, client_factory=client_factory, store=store)
+            for raw in got.get(key, []):
+                at, kind, opened, _f = plane.open_record(seed, cache, key, raw)
+                if opened == "ours" and kind == "alive":
+                    alive_at = max(alive_at or 0, at)
+                elif opened == "ours" and kind == "announce":
+                    heard_at = max(heard_at or 0, at)
+            if heard_at is None and entry is not None and entry.get("clock"):
+                heard_at = entry["clock"]
+    except transport.BrokerError as exc:
+        out.update(seen="unknown", outcome="unknown")
+        lines.append(f"{name}: could not look it up on the command server ({exc}); it is added, nothing was sent")
+        return out
+    finally:
+        if len(cache) != before:
+            store.save_ecdh_cache(cache)
+    if state is not None:
+        store.update_device(device["node"], alive=_alive_record(fields, ALIVE_STATES[state], now))
+    seen_alive = state in ("ours", "foreign") or alive_at is not None or state == "empty"
+    if state == "ours":
+        out["seen"] = "online"
+        lines.append(f"{name}: last seen {_age(alive_at, now)}, online (its alive opens with your key)")
+    elif state == "foreign":
+        out["seen"] = "not-yours"
+        lines.append(f"{name}: seen now, but its alive does not open with your key: its owner key is another one")
+    elif alive_at is not None:
+        out["seen"] = "offline" if state == "empty" else "history"
+        lines.append(f"{name}: last seen {_age(alive_at, now)}" + (", offline now" if state == "empty" else ""))
+    elif state == "empty":
+        out["seen"] = "offline"
+        lines.append(f"{name}: seen before, offline now; the command server keeps no time for it")
+    if alive_at is not None:
+        out["last_seen"] = _iso(alive_at)
+    if not seen_alive or firmware.device_mesh_only(store.device(device["node"]) or device):
+        if heard_at is not None or firmware.device_mesh_only(device):
+            out.update(seen="heard", outcome="heard", last_seen=_iso(heard_at) if heard_at else None)
+            lines.append(f"{name}: " + (f"last heard over the mesh {_age(heard_at, now)}, by its announce; " if heard_at
+                                         else "mesh only; ")
+                         + "it has no Wi-Fi, so nothing is sent by itself. Send to it --via mesh or through a relay "
+                           "when you choose to")
+        else:
+            out.update(seen="never", outcome="never")
+            lines += [f"{name}: never seen: no alive of it on the command server, now or in its history. "
+                      "Nothing was sent.", f"{'':12} check {NEVER_SEEN_ADVICE}"]
+        return out
+    replies = {}
+    for command in ("ver", "get sensors"):
+        fresh = store.device(device["node"]) or device
+        out["sent"].append(command)
+        _t, _p, got, _l = _send_mcc3(store, config, command, fresh, False, wait_secs, progress, script)
+        r = got.get(device["node"])
+        if r is None or not r.ok:
+            out["outcome"] = "silent" if r is None else "refused"
+            lines.append(f"{'':12} {command}: {outcome_line(r, fresh.get('ver'))}"
+                         + ("; nothing more is sent. It may be offline, or its owner key is not yours"
+                            if r is None else "; nothing more is sent"))
+            break
+        replies[command] = (r.reply or "").lstrip("> ").strip()
+        if command == "ver" and replies[command]:
+            store.update_device(device["node"], ver=replies[command][:60])
+    else:
+        out["outcome"] = "answered"
+    out["ver"], out["sensors"] = replies.get("ver"), replies.get("get sensors")
+    if out["ver"] is not None:
+        lines.append(f"{'':12} version {out['ver'] or '(empty)'}")
+    if out["sensors"] is not None:
+        lines.append(f"{'':12} sensors {out['sensors'] or '(none)'}")
+    return out
+
+
 # A node without Wi-Fi that announces itself does so every 12 or 23 hours: with no newer
 # announce for this long it is silent.
 ANNOUNCE_SILENT_HOURS = 48

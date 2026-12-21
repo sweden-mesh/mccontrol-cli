@@ -23,7 +23,7 @@ KEEP = 200                              # finished jobs remembered for GET /jobs
 # discovery stops its listening and the regions left, but not the name read after it.
 CANCELLABLE = {"send": True, "run-set": True, "discover": True, "refresh-names": True, "refresh-fleet": True,
                "statistics": True, "test": False, "register": False,
-               "firstkey": False, "book-sync": False, "battery": True}
+               "firstkey": False, "book-sync": False, "battery": True, "check-added": True}
 _order = itertools.count()
 _HEX64 = re.compile(r"[0-9A-Fa-f]{64}")
 
@@ -604,6 +604,25 @@ def start_battery(ctx, _p, _q, body):
     return 202, ctx.jobs.start("battery", work).snapshot()
 
 
+def start_check_added(ctx, _p, _q, body):
+    """A node just added, looked up and asked (W-75): its alive on the command server, and if it
+    was seen one `ver`, then on a good answer one `get sensors`, over MQTT only (`actions.check_added`)."""
+    if not isinstance(body.get("device"), str):
+        raise bad("device is required")
+    d = device_of(ctx, body["device"])
+    ctx.store.seed()
+    store = ctx.store
+
+    def work(job):
+        job.update(text=f"looking for {_label(d)} on the command server")
+        result = actions.check_added(store, d, progress=ticker(job, lambda n: "answered" if n else "waiting"),
+                                     script=ctx.script)
+        job.update(text="done")
+        return result
+
+    return 202, ctx.jobs.start("check-added", work).snapshot()
+
+
 def _broker_asked(ctx, body):
     """The broker a test or a registration is for: `broker` by name, or `region`'s; None
     when neither is given."""
@@ -748,6 +767,7 @@ TABLE = [
     ("POST", "/jobs/refresh-fleet", start_refresh_fleet),
     ("POST", "/jobs/statistics", start_statistics),
     ("POST", "/jobs/battery", start_battery),
+    ("POST", "/jobs/check-added", start_check_added),
     ("POST", "/jobs/test", start_test),
     ("POST", "/jobs/register", start_register),
     ("POST", "/jobs/book-sync", start_book_sync),

@@ -189,6 +189,7 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
                        ("refresh-names", {"devices": ["meadow"]}),
                        ("refresh-fleet", {"devices": ["meadow"]}),
                        ("statistics", {"device": "meadow", "live": False}),
+                       ("check-added", {"device": "meadow"}),     # no whole key: skipped, nothing sent
                        ("register", {})]:
         assert run(url, verb, body)["status"] == "done", verb
     assert run(url, "test")["result"]["ok"] is False
@@ -199,7 +200,7 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     status, body = call(url, "POST", "/jobs/battery", {"device": "meadow"})
     assert status == 400 and "whole public key" in body["error"]["message"]   # no whole key: refused, no job
     jobs = call(url, "GET", "/jobs")[1]["jobs"]
-    assert jobs[0]["verb"] == "test" and len(jobs) == 8
+    assert jobs[0]["verb"] == "test" and len(jobs) == 9
     assert {j["verb"] for j in jobs if not j["cancellable"]} == {"test", "register"}
     status, body = call(url, "DELETE", f"/jobs/{jobs[0]['id']}")
     assert status == 409 and body["error"]["code"] == "finished"

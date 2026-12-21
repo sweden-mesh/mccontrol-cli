@@ -4,7 +4,8 @@
     mccontrol keygen               make a signing key and print what to provision
     mccontrol key                  print the public key
     mccontrol config [--broker host] [--region-broker VGR=host] [--username u] [--password p]
-    mccontrol add <name> <whole key>          a lou-20 node: no region
+    mccontrol add <name> <whole key>          a lou-20 node: no region; then looked up and asked
+                                              `ver` and `get sensors` if seen (--no-check: not)
     mccontrol add <name> <8-hex node> <region> [notes...]   lou-19 and older: its IATA
     mccontrol devices
     mccontrol send <device> <command...>      (--dry-run to only sign)
@@ -73,13 +74,19 @@ def build_parser():
                         "mux), serial:PORT[:BAUD] or ble:ADDRESS; '' clears it")
     c.add_argument("--mesh-after-mins", type=int, metavar="N",
                    help="--via auto takes the mesh when a node has not been heard over MQTT for N minutes (15)")
-    a = sub.add_parser("add", help="remember a device")
+    a = sub.add_parser("add", help="remember a device",
+                       description="Remember a device. A node added by its whole key is then looked up on the "
+                                   "command server: when it was last seen, from its alive messages. If it was seen, "
+                                   "it gets one 'ver' over MQTT and, on a good answer, one 'get sensors'; one try "
+                                   "each. A node never seen gets no command, only advice; a node heard only over "
+                                   "the mesh (no Wi-Fi) gets none either.")
     a.add_argument("name")
     a.add_argument("node", help="the first 8 hex characters of its public key (a whole key is fine)")
     a.add_argument("region", nargs="?", default="",
                    help="lou-19 and older: the IATA code its observers use, e.g. JKG; lou-20 and later need "
                         "none (give the whole key; '-' for none before notes)")
     a.add_argument("notes", nargs="*")
+    a.add_argument("--no-check", action="store_true", help="add only: do not look the node up, send nothing")
     sub.add_parser("devices", help="list your devices")
     r = sub.add_parser("remove", help="forget a device")
     r.add_argument("device")
@@ -388,6 +395,11 @@ def _add(api, args):
     entry = api.add_device(args.node, region, name=args.name, notes=" ".join(args.notes))
     print(f"added {entry['name']} ({entry['node'][:8]})" + (f" in {entry['region']}" if entry["region"] else ""))
     _book_due(api)
+    if args.no_check or not entry.get("key") or entry["region"]:
+        return 0
+    job = _job(api, api.start_check_added(entry["node"]))      # W-75: last seen, then ver and get sensors
+    if job is not None:
+        print("\n".join(job["result"]["lines"]))
     return 0
 
 

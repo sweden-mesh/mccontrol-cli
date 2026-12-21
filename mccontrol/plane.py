@@ -427,6 +427,31 @@ def open_node(seed_hex, cache, topic_key, payload):
     return dict(fields, report=entry["report"], catchers=entry["catchers"])
 
 
+def retained(config, seed_hex, cache, key, wait_secs=RETAINED_WAIT_SECS, client_factory=None, store=None,
+             clock=time.monotonic, sleep=time.sleep):
+    """One node's retained messages, on its exact topics (W-75): `(alive, node)`, `alive` as
+    `open_alive`'s `(state, fields)` or None when the broker holds none, `node` its entry in the
+    shared node store opened (`open_node`) or None. Reads only: nothing is published."""
+    key = envelope.node_key(key)
+    alive_at, node_at = mcc3.alive_topic(key), mcc3.node_topic(key)
+    got = {}
+
+    def on_message(_c, _u, msg):
+        if msg.topic in (alive_at, node_at) and msg.topic not in got:
+            got[msg.topic] = msg.payload
+
+    with _connection(config, client_factory, store) as client:
+        client.on_message = on_message
+        client.subscribe(alive_at, qos=1)
+        client.subscribe(node_at, qos=1)
+        start = clock()
+        while alive_at not in got and clock() - start < wait_secs:
+            sleep(0.1)
+    alive = open_alive(seed_hex, cache, key, got[alive_at]) if alive_at in got else None
+    node = open_node(seed_hex, cache, key, got[node_at]) if got.get(node_at) else None
+    return alive, node
+
+
 def scan(config, seed_hex, cache, wait_secs=10.0, progress=None, client_factory=None, store=None, nodes=None):
     """Subscribe `mcc/alive/+` and read the retained snapshot (and any live update) for
     `wait_secs`. Returns `{KEY: (state, fields, received_at)}`, the newest per node, states

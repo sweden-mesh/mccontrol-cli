@@ -1825,6 +1825,44 @@
     }
    }
   },
+  "/jobs/check-added": {
+   "post": {
+    "operationId": "start_check_added",
+    "summary": "A node just added, looked up and asked (W-75): when it was last seen, then one ver and one get sensors",
+    "description": "Its alive is looked up on the command server: the retained mcc/alive/<KEY>, then the server's sealed history and its entry in the node store. Seen (its alive): one ver over MQTT and, on a good answer, one get sensors; one try each. Never seen, or heard only over the mesh (no Wi-Fi): nothing is sent, only advice. Never sends over the mesh or a relay. A device without a whole key is skipped.",
+    "responses": {
+     "202": {
+      "description": "Accepted: the job is running",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckAddedJob"
+       }
+      }
+     }
+    },
+    "x-result-schema": {
+     "$ref": "#/components/schemas/CheckAddedResult"
+    }
+   }
+  },
   "/jobs/test": {
    "post": {
     "operationId": "start_test",
@@ -3728,7 +3766,8 @@
        "register",
        "firstkey",
        "book-sync",
-       "battery"
+       "battery",
+       "check-added"
       ]
      },
      "status": {
@@ -4942,6 +4981,94 @@
      "removed",
      "counter",
      "notice"
+    ]
+   },
+   "CheckAddedJob": {
+    "type": "object",
+    "properties": {
+     "device": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "device": "Meadow"
+    },
+    "required": [
+     "device"
+    ]
+   },
+   "CheckAddedResult": {
+    "type": "object",
+    "properties": {
+     "node": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "seen": {
+      "type": "string",
+      "enum": [
+       "online",
+       "offline",
+       "not-yours",
+       "history",
+       "heard",
+       "never",
+       "unknown",
+       "skipped"
+      ],
+      "description": "online: its retained alive opens with your key; offline: the will; not-yours: it opens with another key; history: only in the command server's history; heard: only its announce over the mesh; unknown: the command server could not be reached; skipped: no whole key"
+     },
+     "last_seen": {
+      "type": "string",
+      "nullable": true,
+      "description": "local time, ISO"
+     },
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "never",
+       "heard",
+       "silent",
+       "refused",
+       "answered",
+       "unknown",
+       "skipped"
+      ]
+     },
+     "ver": {
+      "type": "string",
+      "nullable": true
+     },
+     "sensors": {
+      "type": "string",
+      "nullable": true
+     },
+     "sent": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the commands sent: none, ver, or ver and get sensors"
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "node",
+     "name",
+     "seen",
+     "last_seen",
+     "outcome",
+     "ver",
+     "sensors",
+     "sent",
+     "lines"
     ]
    }
   },

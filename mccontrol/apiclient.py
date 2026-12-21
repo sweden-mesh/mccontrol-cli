@@ -241,6 +241,9 @@ class Client:
     def start_battery(self, device, days=None):
         return self._start("battery", device=device, days=days)
 
+    def start_check_added(self, device):
+        return self._start("check-added", device=device)
+
     def start_test(self, broker=None, region=None):
         return self._start("test", broker=broker, region=region)
 

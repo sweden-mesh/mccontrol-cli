@@ -368,7 +368,7 @@ def test_the_command_line_adds_without_a_region_discovers_and_sends(tmp_path, mo
     out = capsys.readouterr().out
     assert "4FD099CC  SE-JKG-MAST" in out and "online" in out and "added" in out
     assert "se-jkp" not in out                                            # no region shown
-    assert cli.main(["add", "Far", STRANGER]) == 0
+    assert cli.main(["add", "Far", STRANGER, "--no-check"]) == 0
     assert capsys.readouterr().out.strip() == f"added Far ({STRANGER[:8]})"
     assert cli.main(["devices"]) == 0
     rows = capsys.readouterr().out.splitlines()
