@@ -393,7 +393,9 @@ def _mesh_done(store, config, command, device, topic, body, result, info, head, 
     path = info.get("path", "")
     added = "; the node was made a contact on the companion" if info.get("contact") == "added" else ""
     line = outcome_line(result, device.get("ver"))
-    if result is None:
+    if result is None and plane.restart_wait(command):
+        line += " (expected: the node restarts before it answers, and over the mesh there is no alive to watch)"
+    elif result is None:
         line += " (not a refusal: the node may have run the command)"
     more = _advice(store, device, command, result, "mesh", direct=path.startswith("direct"))
     return topic, body.hex().upper(), {device["node"]: result} if result is not None else {}, [
@@ -745,9 +747,19 @@ def _send_mcc3(store, config, command, device, dry_run, wait_secs, progress, scr
             raise envelope.EnvelopeError(str(exc)) from None
         return topic, payload, {}, [f"would publish to {topic} (mcc3, sealed)", payload, "not sent (dry run)"]
     counter = store.next_counter(device["node"])
-    topic, payload, answers = plane.send(config, store.seed(), key, command, counter, keys=keys,
-                                         wait_secs=wait_secs or config.get("wait_secs", 20),
-                                         progress=progress, script=script, store=store)
+    watch = None
+    if plane.restart_wait(command):
+        cache = store.ecdh_cache()
+        before = len(cache)
+        topic, payload, answers, watch = plane.send_restart(config, store.seed(), key, command, counter, cache,
+                                                            before=device.get("alive"), keys=keys,
+                                                            progress=progress, script=script, store=store)
+        if len(cache) != before:
+            store.save_ecdh_cache(cache)
+    else:
+        topic, payload, answers = plane.send(config, store.seed(), key, command, counter, keys=keys,
+                                             wait_secs=wait_secs or config.get("wait_secs", 20),
+                                             progress=progress, script=script, store=store)
     lines = []
     mismatch = private_mismatch(store, device, command)
     if mismatch:
@@ -757,9 +769,61 @@ def _send_mcc3(store, config, command, device, dry_run, wait_secs, progress, scr
     store.record(node, command, topic, result, note="mcc3", road="mqtt")
     if result is not None and result.ok and commands.is_read(command):
         store.remember_read(node, command, result.reply or "OK", result.verified)
-    lines.append(f"{(device.get('name') or node)[:12]:12} {outcome_line(result, device.get('ver'))}")
-    lines += _advice(store, device, command, result, "mqtt")
+    name = (device.get('name') or node)[:12]
+    if watch is None:
+        lines.append(f"{name:12} {outcome_line(result, device.get('ver'))}")
+        lines += _advice(store, device, command, result, "mqtt")
+        return topic, payload, answers, lines
+    if watch["state"] == "back":
+        store.update_device(node, alive=_alive_record(watch["fields"], "online", time.time()))
+    if result is not None or watch["state"] != "back":
+        lines += _advice(store, device, command, result, "mqtt")   # back without an answer is no silence
+    lines += restart_lines(name, command, result, watch, device.get("ver"))
+    if " ".join(command.lower().split()) == "ota update" and watch["state"] == "back":
+        lines += _verify_update(store, config, device, result, progress, script)
     return topic, payload, answers, lines
+
+
+def restart_lines(name, command, result, watch, version=None):
+    """What a command that restarts the node shows (W-73): its answer, if any, and whether the
+    node came back, from its boot alive. Silence from a node that came back is expected (it
+    restarts before it answers); one that is not back yet is not an error."""
+    state = watch["state"]
+    if state in ("no-restart", "stopped", "unwatched") or (state != "back" and result is not None and not result.ok):
+        line = outcome_line(result, version)
+        return [f"{name:12} {line}" + ("; stopped watching for it to come back" if state == "stopped" else "")]
+    said = outcome_line(result, version) if result is not None else "restarting (it restarts before it can answer)"
+    if state == "back":
+        f = watch["fields"] or {}
+        return [f"{name:12} {said}", f"{'':12} back after {watch['after']} s (boot {f.get('boot')}, "
+                                     f"{f.get('version') or 'version unknown'})"]
+    mins = max(1, round(watch["waited"] / 60))
+    return [f"{name:12} {said}",
+            f"{'':12} not back yet after {mins} min: not an error, a restart can take longer; "
+            f"`mccontrol discover` shows it once it is back"]
+
+
+def _verify_update(store, config, device, result, progress, script):
+    """After `ota update` and the node's boot alive (W-74): one `ver`, held against the build the
+    node said it was updating to; on a mismatch, `get ota` says why. Never updates again."""
+    target = plane.update_target(result.reply if result is not None else "")
+    name = (device.get('name') or device["node"])[:12]
+    fresh = store.device(device["node"]) or device
+    _t, _p, got, _l = _send_mcc3(store, config, "ver", fresh, False, None, progress, script)
+    ver = got.get(device["node"])
+    if ver is None or not ver.ok:
+        return [f"{'':12} ver: {outcome_line(ver, fresh.get('ver'))}"]
+    text = (ver.reply or "").lstrip("> ").strip()
+    store.update_device(device["node"], ver=text[:60])
+    text = text.split(" (Build")[0]
+    if target is None:
+        return [f"{'':12} now on {text} (the answer named no build to compare with)"]
+    if plane.runs_build(target, text):
+        return [f"{'':12} updated to {text}"]
+    _t, _p, why, _l = _send_mcc3(store, config, "get ota", fresh, False, None, progress, script)
+    ota = why.get(device["node"])
+    return [f"{'':12} still on {text}, not {target}",
+            f"{'':12} get ota: {outcome_line(ota, fresh.get('ver'))}"]
 
 
 def fill(steps, arg):

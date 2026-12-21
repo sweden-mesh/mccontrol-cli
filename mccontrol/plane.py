@@ -16,6 +16,7 @@ connections per address.
 """
 
 import contextlib
+import re
 import threading
 import time
 
@@ -167,6 +168,150 @@ def send(config, seed_hex, node_key_hex, command, counter, keys=None, wait_secs=
         info.wait_for_publish(timeout=10)
         transport._wait(wait_secs, done.is_set, lambda: list(answers), progress)
     return topic, payload, dict(answers)
+
+
+# -- a command that restarts the node (W-73, W-74) -------------------------------------------
+
+# How long to watch for the node to come back. A reboot takes well under a minute; `ota update`
+# reboots into update mode, downloads and reboots again (~1 min offline, more on a slow link).
+RESTART_WAIT_SECS = {"reboot": 180, "clkreboot": 180, "ota update": 600}
+RETAINED_WAIT_SECS = 2.0        # the retained alive comes right after the subscription, or not at all
+UPTIME_SLACK_SECS = 30          # with no alive before, a new one counts when its uptime fits the wait
+UPDATE_STARTS = re.compile(r"^>?\s*(Updating to |Beginning update)")
+
+
+def restart_wait(command):
+    """Seconds to watch for the node's boot alive after `command`, or None for one that does not restart it."""
+    return RESTART_WAIT_SECS.get(" ".join((command or "").lower().split()))
+
+
+def restarts(command, result):
+    """Does the node restart after this answer? Not after a refusal, nor after an `ota update`
+    that said anything but that it is updating (up to date, an error). Silence: perhaps."""
+    if result is None:
+        return True
+    if not result.ok:
+        return False
+    if " ".join(command.lower().split()) == "ota update":
+        return bool(UPDATE_STARTS.match(result.reply or ""))
+    return True
+
+
+def send_restart(config, seed_hex, node_key_hex, command, counter, cache, before=None, keys=None,
+                 wait_secs=None, ttl_secs=None, progress=None, script=None, client_factory=None, store=None,
+                 now=None, clock=time.monotonic, sleep=time.sleep):
+    """`send` for a command that restarts the node, then watch its alive until it is back: on one
+    connection, the node's own `mcc/alive/<KEY>` is read first (the retained one is the alive
+    before), the command published, and its answer and the alive watched together. The node is
+    back when an alive that opens under our key has a higher boot counter than the one before
+    (`before`, the device's kept alive, when the retained one did not come); with no alive before
+    at all, when its uptime fits inside the wait. The node often restarts before it answers, so
+    silence is not a failure here.
+
+    Returns `(topic, payload, {node: Result}, watch)`, watch `{state, after, waited, fields, gone}`:
+    state `back` (after: seconds from the publish), `not-back` (nothing within `wait_secs`,
+    default `restart_wait`), `no-restart` (a refusal, or an `ota update` that did not start), or
+    `stopped` (Esc), `unwatched` (a scripted broker). `gone` says the will (an empty alive) was seen. `cache` as `open_alive`'s."""
+    if not config.get("tls"):
+        raise transport.BrokerError("the mcc/ plane takes commands on the broker's TLS listener only: "
+                                    "mccontrol config --tls on --port 8883")
+    total = float(wait_secs or restart_wait(command) or RESTART_WAIT_SECS["reboot"])
+    key = envelope.node_key(node_key_hex)
+    node = key[:envelope.NODE_HEX_LEN]
+    keys = keys or mcc3.owner_keys(seed_hex, key)
+    s = session()
+    ttl = ttl_secs or config.get("ttl_secs", envelope.DEFAULT_TTL_SECS)
+    expiry = int(time.time() if now is None else now) + int(ttl)
+    try:
+        payload = mcc3.seal_command(seed_hex, key, counter, expiry, s["rid"], command, keys=keys)
+    except mcc3.Mcc3Error as exc:
+        raise envelope.EnvelopeError(str(exc)) from None
+    topic = mcc3.command_topic(key)
+    faked = transport._fake(topic, command, counter, [node], script)
+    if faked is not None:           # the interface's scripted tests: no alive to watch
+        transport._wait(transport.FAKE_WAIT_SECS, lambda: False, lambda: list(faked), progress)
+        return topic, payload, faked, {"state": "unwatched", "after": None, "waited": 0, "fields": None, "gone": False}
+    reply = mcc3.reply_topic(s["rid"])
+    alive_at = mcc3.alive_topic(key)
+    answers, alives = {}, []        # alives: (state, fields) in the order they came
+    lock = threading.Lock()
+
+    def on_message(_c, _u, msg):
+        if msg.topic == alive_at:
+            got = open_alive(seed_hex, cache, key, msg.payload)
+            with lock:
+                alives.append(got)
+            return
+        if msg.topic != reply:
+            return
+        try:
+            r = mcc3.open_result(keys, msg.payload)
+        except mcc3.Refused:
+            return
+        if r["counter"] != counter:
+            return
+        answers[node] = envelope.Result(node, counter, r["code"], r["command"] or command, r["reply"], True)
+
+    watch = {"state": "not-back", "after": None, "waited": 0, "fields": None, "gone": False}
+    with _connection(config, client_factory, store) as client:
+        client.on_message = on_message
+        client.subscribe(alive_at, qos=1)
+        start = clock()
+        while not alives and clock() - start < RETAINED_WAIT_SECS:
+            sleep(0.1)
+        with lock:
+            first = alives[0] if alives else None
+            del alives[:]
+        base = first[1] if first and first[0] == "ours" else (before if (before or {}).get("boot") is not None else None)
+        client.subscribe(reply, qos=1)
+        info = client.publish(topic, payload, qos=1)
+        info.wait_for_publish(timeout=10)
+        start = clock()
+        while True:
+            elapsed = clock() - start
+            with lock:
+                came, alives[:] = list(alives), []
+            for state, fields in came:
+                if state == "empty":
+                    watch["gone"] = True
+                elif state == "ours" and (fields["boot"] > base["boot"] if base
+                                          else fields["uptime"] <= elapsed + UPTIME_SLACK_SECS):
+                    watch.update(state="back", after=int(round(elapsed)), fields=fields)
+            if watch["state"] == "back":
+                break
+            if node in answers and not restarts(command, answers[node]):
+                watch["state"] = "no-restart"
+                break
+            if progress and progress(min(elapsed, total), total, list(answers)):
+                watch["state"] = "stopped"
+                break
+            if elapsed >= total:
+                break
+            sleep(min(transport.TICK_SECS, max(0.0, total - elapsed)))
+        watch["waited"] = int(round(clock() - start))
+    return topic, payload, dict(answers), watch
+
+
+def update_target(reply):
+    """The build an `ota update` answer names: `Updating to v1.19.0-lou-23 (c435adc): ...` gives
+    `v1.19.0-lou-23 (c435adc)`; None when it names none."""
+    m = re.match(r"^>?\s*Updating to (.+?): rebooting", reply or "")
+    return m.group(1).strip() if m else None
+
+
+def runs_build(target, ver_reply):
+    """Does a `ver` answer show the build `target` names? Its short hash (the part in brackets,
+    or all of it when that is a bare hash) found in the answer, or failing a hash its version."""
+    target, ver = (target or "").strip(), (ver_reply or "").lower()
+    if not target or not ver:
+        return False
+    m = re.fullmatch(r"(.*?)\s*\(([0-9a-fA-F]{6,40})\)", target)
+    bare = re.fullmatch(r"[0-9a-fA-F]{6,40}", target)
+    version, hashed = (m.group(1), m.group(2)) if m else ("", target) if bare else (target, "")
+    if hashed:
+        return any(h.startswith(hashed.lower()) or hashed.lower().startswith(h)
+                   for h in re.findall(r"[0-9a-f]{6,40}", ver) if len(h) >= 6)
+    return bool(version) and version.lower() in ver
 
 
 # -- a forward through a relay ---------------------------------------------------------------
