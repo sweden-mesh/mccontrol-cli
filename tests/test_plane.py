@@ -146,7 +146,21 @@ def test_offline_not_yours_and_a_stale_replay(store, broker):
     assert store.device("bench")["alive"]["state"] == "offline"
     broker.retained = {mcc3.alive_topic(NODE): alive(owner_seed=OTHER_SEED)}     # rekeyed away
     assert [e["state"] for e in actions.discover_alive(store)] == ["not-yours"]
-    assert actions.scheme(store.device("bench")) == "old"
+    assert actions.scheme(store.device("bench")) == "mcc3"
+
+
+def test_the_rekey_takeover_a_node_whose_alive_is_sealed_to_its_old_owner_takes_our_command(store, broker):
+    """W-72: after `rekey` the node waits for a first command signed by the new key, while its
+    alive is still sealed to the old one. The new owner must still be able to send it."""
+    store.add_device("Habo", NODE, "", key=NODE)                                  # added by its key, nothing read
+    broker.retained = {mcc3.alive_topic(NODE): alive(owner_seed=OTHER_SEED)}     # the old owner's alive
+    assert [e["state"] for e in actions.discover_alive(store)] == ["not-yours"]
+    topic, _p, answers, _lines = actions.send(store, "get name", device=store.device("habo"))
+    assert topic == f"mcc/cmd/{NODE}"
+    assert answers[NODE[:8]].verified and answers[NODE[:8]].reply == "> SE-JKG-MAST"
+    broker.retained = {mcc3.alive_topic(NODE): alive()}                           # its next alive is sealed to us
+    assert [e["state"] for e in actions.discover_alive(store)] == ["online"]
+    assert store.device("habo")["alive"]["state"] == "online"
 
 
 def test_a_device_kept_by_its_id_alone_learns_its_key_from_its_alive(store, broker):
@@ -251,7 +265,7 @@ def test_a_county_act_is_one_sealed_command_per_node_never_a_broadcast(store, br
     ("esp32s3-v1.18.0-lou-20-arrc-observer-1a2b3c4d", None, f"mcc/cmd/{NODE}"),
     (None, {"state": "online"}, f"mcc/cmd/{NODE}"),
     ("esp32s3-v1.18.0-lou-19-arrc-observer-1a2b3c4d", {"state": "online"}, f"mcc/cmd/{NODE}"),
-    (None, {"state": "not-yours"}, f"meshcore/JKG/{NODE}/cmd"),
+    (None, {"state": "not-yours"}, f"mcc/cmd/{NODE}"),          # W-72: it may wait for us after a rekey
     (None, None, f"meshcore/JKG/{NODE}/cmd")])
 def test_the_scheme_follows_the_alive_then_the_version(store, ver, alive_, topic):
     store.add_device("Bench", NODE, "JKG", key=NODE)

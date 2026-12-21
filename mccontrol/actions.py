@@ -155,11 +155,12 @@ SCHEMES = ("mcc3", "old")
 
 
 def scheme(device):
-    """Which plane a node speaks (IATA-2 §7): `mcc3` when its alive opened under our key
-    (and it has not since been rekeyed away) or its version is lou-20 or later; else `old`,
+    """Which plane a node speaks (IATA-2 §7): `mcc3` when it has an alive of its own (one that
+    does not open with our key too: only lou-20 and later send one, and a node rekeyed to us
+    waits for our first mcc3 command, W-72) or its version is lou-20 or later; else `old`,
     the per-node IATA scheme of lou-19 and older (on its stored region). lou-20 takes both."""
     alive = (device or {}).get("alive") or {}
-    if alive and alive.get("state") != "not-yours":
+    if alive:
         return "mcc3"
     device = device or {}
     if firmware.speaks_mcc3(device.get("ver")):
