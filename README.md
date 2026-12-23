@@ -20,7 +20,7 @@ mccontrol is four repositories:
   of it; this one keeps its copy in `spec/`.
 - [mccontrol](https://github.com/sweden-mesh/mccontrol): a landing page pointing at the three.
 
-The firmware they talk to is [MeshCore-lou](https://github.com/sweden-mesh/MeshCore-lou).
+The firmware they talk to is lou: [MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer), [MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core) (no Wi-Fi) and [MeshCore-lou-gdpr](https://github.com/sweden-mesh/MeshCore-lou-gdpr), with the shared code and its docs in [lou-lib](https://github.com/sweden-mesh/lou-lib/tree/main/docs). Releases up to the move are in [MeshCore-lou](https://github.com/sweden-mesh/MeshCore-lou/releases).
 
 ## What changed with lou-20
 
