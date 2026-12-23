@@ -94,6 +94,15 @@ def test_lou_23_asrc_matches_the_firmwares_verdicts():
     _check("command-verdicts-lou-23-asrc.txt", "esp32s3-v1.18.0-lou-23rc-asrc-observer-1a2b3c4d")
 
 
+def test_lou_24_asarrc_matches_the_firmwares_verdicts():
+    """Copied from lou-lib f5fd757 (L24-72): `get config`, every page of it and held in `at`, denied."""
+    _check("command-verdicts-lou-24-asarrc.txt", "esp32s3-v1.19.0-lou-24rc6-asarrc-observer-1a2b3c4d")
+
+
+def test_lou_24_asrc_matches_the_firmwares_verdicts():
+    _check("command-verdicts-lou-24-asrc.txt", "esp32s3-v1.19.0-lou-24rc6-asrc-observer-1a2b3c4d")
+
+
 def test_lou_22_refuses_every_at():
     lines = [l.strip() for l in (pathlib.Path(__file__).parent / "data" / "command-verdicts-lou-23-asarrc.txt").read_text().splitlines() if l.strip()]
     ats = [c for _v, c in (l.split("|", 1) for l in lines) if c.lower() == "at" or c.lower().startswith("at ")]
@@ -102,7 +111,7 @@ def test_lou_22_refuses_every_at():
 
 
 def test_the_deny_list_matches_the_newest_firmware_line_for_line():
-    lines = [l.strip() for l in (pathlib.Path(__file__).parent / "data" / "command-verdicts-lou-23-asarrc.txt").read_text().splitlines() if l.strip()]
+    lines = [l.strip() for l in (pathlib.Path(__file__).parent / "data" / "command-verdicts-lou-24-asarrc.txt").read_text().splitlines() if l.strip()]
     wrong = [(c, v) for v, c in (l.split("|", 1) for l in lines)
              if (denylist.refusal(c) is None) != (v == "allowed")]
     assert wrong == [], wrong

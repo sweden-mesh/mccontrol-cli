@@ -285,9 +285,10 @@ def speaks_mesh(version_text):
 
 def mesh_only(version_text):
     """Is the image a mesh-only one: the plane (`rc`) without the Observer bridge, so no Wi-Fi
-    and no MQTT? Only a lou version names its features; anything else is not."""
+    and no MQTT? Only a lou version names its features; anything else is not. A lou-gdpr image
+    (`-gdpr-` in `ver` and in its alive, from lou-24) is an Observer build."""
     text = _text(version_text)
-    return "-lou-" in text and has(version_text, "rc") and "-observer" not in text
+    return "-lou-" in text and has(version_text, "rc") and "-observer" not in text and "-gdpr" not in text
 
 
 def device_mesh_only(device):

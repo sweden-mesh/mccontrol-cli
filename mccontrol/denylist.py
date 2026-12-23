@@ -40,6 +40,7 @@ DENIED_FAMILIES = (
     ("set bootloader.ver", "destructive"),
     ("set lat", "position is the owner's to publish, per node"), ("set lon", "position is the owner's to publish, per node"),
     ("get lat", "position is the owner's to publish, per node"), ("get lon", "position is the owner's to publish, per node"),
+    ("get config", "position and ownership: the line carries lat, lon and owner.info"),   # lou-24 (L24-72)
     ("set role", "the node's role"),
     ("set repeat", "the remote kill switch: how a leaked key would silence a region"),
     ("set freq", "the radio: a wrong value takes the node off the mesh"),

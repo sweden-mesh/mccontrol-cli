@@ -171,6 +171,10 @@
    "why": "position is the owner's to publish, per node"
   },
   {
+   "prefix": "get config",
+   "why": "position and ownership: the line carries lat, lon and owner.info"
+  },
+  {
    "prefix": "set role",
    "why": "the node's role"
   },

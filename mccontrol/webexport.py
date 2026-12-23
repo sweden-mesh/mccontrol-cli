@@ -161,8 +161,8 @@ def data():
                              "does neither and is added by its key",
             "relay_rule": "a node relays when it is not mesh only and its revision is relay_from or later, or "
                           "its alive message opened with your key; alive flags bit 4 (0x10) says relaying is on",
-            "mesh_only_rule": "a version containing -lou- whose features have rc and which does not contain "
-                              "-observer (lower case); a device's own mesh_only (true/false) wins when set",
+            "mesh_only_rule": "a version containing -lou- whose features have rc and which contains neither "
+                              "-observer nor -gdpr (lower case); a device's own mesh_only (true/false) wins when set",
             "private_subtype": {"old": firmware.PRIVATE_SUBTYPE_OLD, "new": firmware.PRIVATE_SUBTYPE,
                                 "from": firmware.PRIVATE_SUBTYPE_FROM},
         },
@@ -496,6 +496,7 @@ CHECK_COMMANDS = (
     "at 1900000000 time 1900000000", "at 1900000000 at 1 ver", "at 1900000000 set prv.key 00",
     "at 1900000000", "at x ver", "at 4294967296 ver", "atx", "at cancel 3x", "at 1900000000x ver",
     "at 1900000000 TRIGGER test",
+    "get config", "get config 1", "GET CONFIG", "get configx", "at 1900000000 get config",
 )
 
 CHECK_VERSIONS = (
@@ -528,6 +529,10 @@ CHECK_VERSIONS = (
     "esp32s3-v1.18.0-lou-18-rc-1a2b3c4d",
     "esp32s3-v1.18.0-lou-20-arrc-observer-1a2b3c4d",
     "nrf52-v1.18.0-lou-20-rc-1a2b3c4d",
+    # lou-24's gdpr images: `ver` and the alive name -gdpr and no -observer, and are Observer builds
+    "esp32s3-v1.19.0-lou-24-asarrc-gdpr-1a2b3c4",
+    "lou-24-asarrc-gdpr-1a2b3c4",
+    "lou-24rc6-asarrc-gdpr-1a2b3c4",
 )
 
 FIRMWARE_COMMANDS = ("ver", "get autoreply", "set autoreply on", "trigger test", "region", "cmd ping",

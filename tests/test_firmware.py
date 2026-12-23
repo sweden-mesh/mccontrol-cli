@@ -151,3 +151,13 @@ def test_an_observers_short_alive_version_is_not_mesh_only():
     assert firmware.mesh_only(short) is False
     assert firmware.revision(short) == 23 and firmware.relays(short)
     assert firmware.mesh_only("lou-23rc2-asarrc-915d25df") is True
+
+
+def test_a_gdpr_image_is_an_observer_build_not_mesh_only():
+    # lou-24's gdpr images name -gdpr and no -observer in `ver` and in the alive (no `o-` prefix);
+    # read as mesh only, a gdpr node with Wi-Fi was filed as mesh only (F21 T-06).
+    for v in ("esp32s3-v1.19.0-lou-24-asarrc-gdpr-1a2b3c4", "lou-24-asarrc-gdpr-1a2b3c4",
+              "lou-24rc6-asarrc-gdpr-1a2b3c4"):
+        assert firmware.mesh_only(v) is False, v
+        assert firmware.revision(v) == 24 and firmware.has(v, "rc") and firmware.relays(v), v
+    assert firmware.mesh_only("nrf52840-v1.19.0-lou-24-asarrc-1a2b3c4") is True

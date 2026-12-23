@@ -743,6 +743,26 @@
    {
     "command": "at 1900000000 TRIGGER test",
     "refusal": "denied: at cannot hold trigger: a transmission: many nodes sending at one moment collide"
+   },
+   {
+    "command": "get config",
+    "refusal": "denied: position and ownership: the line carries lat, lon and owner.info"
+   },
+   {
+    "command": "get config 1",
+    "refusal": "denied: position and ownership: the line carries lat, lon and owner.info"
+   },
+   {
+    "command": "GET CONFIG",
+    "refusal": "denied: position and ownership: the line carries lat, lon and owner.info"
+   },
+   {
+    "command": "get configx",
+    "refusal": null
+   },
+   {
+    "command": "at 1900000000 get config",
+    "refusal": "the held command: denied: position and ownership: the line carries lat, lon and owner.info"
    }
   ],
   "caution": [
@@ -1112,6 +1132,26 @@
    },
    {
     "command": "at 1900000000 TRIGGER test",
+    "caution": null
+   },
+   {
+    "command": "get config",
+    "caution": null
+   },
+   {
+    "command": "get config 1",
+    "caution": null
+   },
+   {
+    "command": "GET CONFIG",
+    "caution": null
+   },
+   {
+    "command": "get configx",
+    "caution": null
+   },
+   {
+    "command": "at 1900000000 get config",
     "caution": null
    }
   ],
@@ -1483,6 +1523,26 @@
    {
     "command": "at 1900000000 TRIGGER test",
     "read": false
+   },
+   {
+    "command": "get config",
+    "read": true
+   },
+   {
+    "command": "get config 1",
+    "read": true
+   },
+   {
+    "command": "GET CONFIG",
+    "read": true
+   },
+   {
+    "command": "get configx",
+    "read": true
+   },
+   {
+    "command": "at 1900000000 get config",
+    "read": false
    }
   ],
   "is_transmit": [
@@ -1852,6 +1912,26 @@
    },
    {
     "command": "at 1900000000 TRIGGER test",
+    "transmit": false
+   },
+   {
+    "command": "get config",
+    "transmit": false
+   },
+   {
+    "command": "get config 1",
+    "transmit": false
+   },
+   {
+    "command": "GET CONFIG",
+    "transmit": false
+   },
+   {
+    "command": "get configx",
+    "transmit": false
+   },
+   {
+    "command": "at 1900000000 get config",
     "transmit": false
    }
   ],
@@ -2223,6 +2303,26 @@
    {
     "command": "at 1900000000 TRIGGER test",
     "refusal": null
+   },
+   {
+    "command": "get config",
+    "refusal": null
+   },
+   {
+    "command": "get config 1",
+    "refusal": null
+   },
+   {
+    "command": "GET CONFIG",
+    "refusal": null
+   },
+   {
+    "command": "get configx",
+    "refusal": null
+   },
+   {
+    "command": "at 1900000000 get config",
+    "refusal": null
    }
   ],
   "needs": [
@@ -2592,6 +2692,26 @@
    },
    {
     "command": "at 1900000000 TRIGGER test",
+    "tag": null
+   },
+   {
+    "command": "get config",
+    "tag": null
+   },
+   {
+    "command": "get config 1",
+    "tag": null
+   },
+   {
+    "command": "GET CONFIG",
+    "tag": null
+   },
+   {
+    "command": "get configx",
+    "tag": "ar-11"
+   },
+   {
+    "command": "at 1900000000 get config",
     "tag": null
    }
   ],
@@ -4045,6 +4165,156 @@
      "at 1900000000 reboot": null,
      "at 1900000000 set autoreply on": "ar"
     }
+   },
+   {
+    "version": "esp32s3-v1.19.0-lou-24-asarrc-gdpr-1a2b3c4",
+    "revision": 24,
+    "features": "asarrc",
+    "entry": "lou-23",
+    "speaks_v2": true,
+    "admits_utf8": true,
+    "relays": true,
+    "private_subtype": 240,
+    "admits": {
+     "ver": true,
+     "get autoreply": true,
+     "set autoreply on": true,
+     "trigger test": true,
+     "region": true,
+     "cmd ping": true,
+     "get stats": true,
+     "set txdelay 0.5": true,
+     "get txdelay": true,
+     "set prv.key 00": false,
+     "ota update": true,
+     "set relay own": true,
+     "get relay": true,
+     "set relay any": true,
+     "get relay.guest": true,
+     "at": true,
+     "at 1900000000 reboot": true,
+     "at 1900000000 set autoreply on": true
+    },
+    "lacks": {
+     "ver": null,
+     "get autoreply": null,
+     "set autoreply on": null,
+     "trigger test": null,
+     "region": null,
+     "cmd ping": null,
+     "get stats": null,
+     "set txdelay 0.5": null,
+     "get txdelay": null,
+     "set prv.key 00": null,
+     "ota update": null,
+     "set relay own": null,
+     "get relay": null,
+     "set relay any": null,
+     "get relay.guest": null,
+     "at": null,
+     "at 1900000000 reboot": null,
+     "at 1900000000 set autoreply on": null
+    }
+   },
+   {
+    "version": "lou-24-asarrc-gdpr-1a2b3c4",
+    "revision": 24,
+    "features": "asarrc",
+    "entry": "lou-23",
+    "speaks_v2": true,
+    "admits_utf8": true,
+    "relays": true,
+    "private_subtype": 240,
+    "admits": {
+     "ver": true,
+     "get autoreply": true,
+     "set autoreply on": true,
+     "trigger test": true,
+     "region": true,
+     "cmd ping": true,
+     "get stats": true,
+     "set txdelay 0.5": true,
+     "get txdelay": true,
+     "set prv.key 00": false,
+     "ota update": true,
+     "set relay own": true,
+     "get relay": true,
+     "set relay any": true,
+     "get relay.guest": true,
+     "at": true,
+     "at 1900000000 reboot": true,
+     "at 1900000000 set autoreply on": true
+    },
+    "lacks": {
+     "ver": null,
+     "get autoreply": null,
+     "set autoreply on": null,
+     "trigger test": null,
+     "region": null,
+     "cmd ping": null,
+     "get stats": null,
+     "set txdelay 0.5": null,
+     "get txdelay": null,
+     "set prv.key 00": null,
+     "ota update": null,
+     "set relay own": null,
+     "get relay": null,
+     "set relay any": null,
+     "get relay.guest": null,
+     "at": null,
+     "at 1900000000 reboot": null,
+     "at 1900000000 set autoreply on": null
+    }
+   },
+   {
+    "version": "lou-24rc6-asarrc-gdpr-1a2b3c4",
+    "revision": 24,
+    "features": "asarrc",
+    "entry": "lou-23",
+    "speaks_v2": true,
+    "admits_utf8": true,
+    "relays": true,
+    "private_subtype": 240,
+    "admits": {
+     "ver": true,
+     "get autoreply": true,
+     "set autoreply on": true,
+     "trigger test": true,
+     "region": true,
+     "cmd ping": true,
+     "get stats": true,
+     "set txdelay 0.5": true,
+     "get txdelay": true,
+     "set prv.key 00": false,
+     "ota update": true,
+     "set relay own": true,
+     "get relay": true,
+     "set relay any": true,
+     "get relay.guest": true,
+     "at": true,
+     "at 1900000000 reboot": true,
+     "at 1900000000 set autoreply on": true
+    },
+    "lacks": {
+     "ver": null,
+     "get autoreply": null,
+     "set autoreply on": null,
+     "trigger test": null,
+     "region": null,
+     "cmd ping": null,
+     "get stats": null,
+     "set txdelay 0.5": null,
+     "get txdelay": null,
+     "set prv.key 00": null,
+     "ota update": null,
+     "set relay own": null,
+     "get relay": null,
+     "set relay any": null,
+     "get relay.guest": null,
+     "at": null,
+     "at 1900000000 reboot": null,
+     "at 1900000000 set autoreply on": null
+    }
    }
   ],
   "facts": [
@@ -4806,6 +5076,31 @@
     "mesh_only": "denied: at cannot hold trigger: a transmission: many nodes sending at one moment collide"
    },
    {
+    "command": "get config",
+    "uplink": "denied: position and ownership: the line carries lat, lon and owner.info",
+    "mesh_only": "denied: position and ownership: the line carries lat, lon and owner.info"
+   },
+   {
+    "command": "get config 1",
+    "uplink": "denied: position and ownership: the line carries lat, lon and owner.info",
+    "mesh_only": "denied: position and ownership: the line carries lat, lon and owner.info"
+   },
+   {
+    "command": "GET CONFIG",
+    "uplink": "denied: position and ownership: the line carries lat, lon and owner.info",
+    "mesh_only": "denied: position and ownership: the line carries lat, lon and owner.info"
+   },
+   {
+    "command": "get configx",
+    "uplink": null,
+    "mesh_only": null
+   },
+   {
+    "command": "at 1900000000 get config",
+    "uplink": "the held command: denied: position and ownership: the line carries lat, lon and owner.info",
+    "mesh_only": "the held command: denied: position and ownership: the line carries lat, lon and owner.info"
+   },
+   {
     "command": "set wifi.ssid HomeNet",
     "uplink": null,
     "mesh_only": "denied: a mesh-only node has no Wi-Fi or MQTT; the firmware refuses it there (not-allowed)"
@@ -5096,6 +5391,21 @@
     "version": "nrf52-v1.18.0-lou-20-rc-1a2b3c4d",
     "speaks_mesh": true,
     "mesh_only": true
+   },
+   {
+    "version": "esp32s3-v1.19.0-lou-24-asarrc-gdpr-1a2b3c4",
+    "speaks_mesh": true,
+    "mesh_only": false
+   },
+   {
+    "version": "lou-24-asarrc-gdpr-1a2b3c4",
+    "speaks_mesh": true,
+    "mesh_only": false
+   },
+   {
+    "version": "lou-24rc6-asarrc-gdpr-1a2b3c4",
+    "speaks_mesh": true,
+    "mesh_only": false
    }
   ]
  }

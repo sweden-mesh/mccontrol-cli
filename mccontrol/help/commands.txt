@@ -21,7 +21,8 @@ says why before signing, so a refused command costs no command slot:
   destructive     erase, start *, poweroff, shutdown,
                   set bootloader.ver          (ota update is fine from lou-19,
                                               to one node at a time)
-  position, role  set/get lat, set/get lon, set role, set repeat
+  position, role  set/get lat, set/get lon, get config, set role,
+                  set repeat
   the radio       set freq, set radio*, set tx, set extra.sf,
                   set dutycycle, tempradio
   transmissions   advert*, alert *, set advert.interval,
