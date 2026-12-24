@@ -1672,10 +1672,9 @@ def book_sync(store, now=None, client_factory=None, notice=True):
         book_take(store, merged)
         state = store.book_state()
         last_counter, last_write = max(state["last_counter"], remote_counter or 0), state["last_write"]
-        try:                            # what was written is cut to size: ours is cut the same way to compare
+        try:
             out = book.prune(dict(merged, at=now, by="cli"))
-            differs = not book.same(book.prune(dict(merged, at=remote.get("at"), by=remote.get("by"))), remote) \
-                if remote else bool(merged["nodes"])
+            differs = book.differs(merged, remote) if remote else bool(merged["nodes"])
         except book.TooBig:
             out, differs = None, True
         need = differs or (
