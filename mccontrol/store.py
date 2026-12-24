@@ -552,7 +552,7 @@ class Store:
     def book_state(self):
         with _BOOK_LOCK:                # it may move the old list in, a change of its own
             state = self._keyed("book")
-            state.setdefault("doc", book.empty())
+            state["doc"] = book.clean(state["doc"]) if "doc" in state else book.empty()
             for k, v in (("on", True), ("notice_shown", False), ("last_counter", 0), ("last_sync", 0),
                          ("last_write", 0), ("dirty", False), ("changes", 0)):
                 state.setdefault(k, v)

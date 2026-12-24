@@ -429,3 +429,13 @@ def test_the_screens_start_a_book_sync_when_due(tmp_path, monkeypatch):
     assert launch.run(None, "MeshcoreCommander") == 0
     (job,) = jobs[0]["jobs"]
     assert job["verb"] == "book-sync"
+
+
+def test_a_kept_list_with_what_cannot_be_used_is_cleaned_and_not_written_again_and_again(tmp_path, broker):
+    a = make(tmp_path, "a")
+    state = a.book_state()
+    state["doc"]["nodes"] = {"1" * 64: {"added": 5, "f": {"name": ["x", "now"]}}, "2" * 64: {"added": "5"}}
+    a.save_book_state(state)
+    assert a.book_state()["doc"]["nodes"] == {"1" * 64: {"added": 5, "f": {}}}
+    states = [actions.book_sync(a, now=T0 + 120 * i)["state"] for i in range(4)]
+    assert states[0] == "written" and states[2:] == ["unchanged", "unchanged"], "at most once more, when the node is added here"
