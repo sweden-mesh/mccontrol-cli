@@ -3,6 +3,7 @@ FAKE broker that keeps retained messages; a removal holds against discovery; the
 written on the exact topic only, written only when it changed and at most once a minute; `book off`
 clears the server's copy. Nothing here opens a broker."""
 import json
+import secrets
 import types
 
 import pytest
@@ -187,6 +188,86 @@ def test_two_writers_whose_clocks_differ_keep_each_others_nodes(tmp_path, broker
     assert set(doc["nodes"]) == {NODE, STRANGER} and counter == T0 + 100
     actions.book_sync(b, now=T0 - 5 * 3600 + 200)
     assert names(b) == names(a)
+
+
+def ahead_book(broker, t, name="Wrong"):
+    """The book as a peer whose clock is ahead wrote it: the node added and named at `t`."""
+    doc = {"v": 1, "at": t, "by": "web", "nodes": {NODE: {"added": t, "removed": None, "f": {"name": [name, t]}}}}
+    broker.retained[TOPIC] = book.seal_book(OWNER_SEED, doc, t)
+
+
+def server(broker):
+    return book.open_book(OWNER_SEED, BOOK_ID, broker.retained[TOPIC])[1]
+
+
+def test_a_new_name_wins_over_one_from_a_clock_that_was_ahead(tmp_path, broker):
+    a = make(tmp_path, "a")
+    ahead_book(broker, T0 + 18000)
+    actions.book_sync(a, now=T0)
+    assert names(a) == [(NODE, "Wrong")]
+    a.update_device(NODE[:8], name="Mast")
+    assert actions.book_sync(a, now=T0 + 100)["state"] == "written"
+    assert names(a) == [(NODE, "Mast")]
+    assert server(broker)["nodes"][NODE]["f"]["name"] == ["Mast", T0 + 18001]
+
+
+def test_a_node_added_again_keeps_its_new_name(tmp_path, broker):
+    # the old name is only in the kept book: the device is gone from the list here
+    a = make(tmp_path, "a")
+    ahead_book(broker, T0 + 18000)
+    actions.book_sync(a, now=T0)
+    a.remove_device(NODE[:8])
+    actions.book_sync(a, now=T0 + 100)
+    a.add_device("Mast", NODE, "", key=NODE)
+    actions.book_sync(a, now=T0 + 200)
+    assert names(a) == [(NODE, "Mast")] and server(broker)["nodes"][NODE]["f"]["name"][0] == "Mast"
+
+
+@pytest.mark.parametrize("act", ["remove", "rename"])
+def test_a_change_made_while_the_book_is_published_is_kept(tmp_path, broker, monkeypatch, act):
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    write = plane.write_book
+
+    def slow_write(*args, **kw):        # the owner acts in another screen while the server answers
+        write(*args, **kw)
+        a.remove_device(NODE[:8]) if act == "remove" else a.update_device(NODE[:8], name="Hill")
+
+    monkeypatch.setattr(plane, "write_book", slow_write)
+    assert actions.book_sync(a, now=T0)["state"] == "written"
+    assert a.book_state()["dirty"], "it waits for the next write"
+    monkeypatch.setattr(plane, "write_book", write)
+    assert actions.book_sync(a, now=T0 + 100)["state"] == "written"
+    assert not a.book_state()["dirty"]
+    entry = server(broker)["nodes"][NODE]
+    if act == "remove":
+        assert names(a) == [] and not book.listed(entry)
+    else:
+        assert names(a) == [(NODE, "Hill")] and entry["f"]["name"][0] == "Hill"
+
+
+def test_a_book_cut_to_size_is_written_once(tmp_path, broker):
+    """120 listed nodes and 120 removed ones do not fit: the oldest removals are left out, so the
+    server's copy differs from ours for good. That must not mean a write at every sync."""
+    a = make(tmp_path, "a")
+    many = {secrets.token_hex(32).upper(): {"added": 1, "removed": None if i < 120 else 1000 + i, "f": {}}
+            for i in range(240)}
+    state = a.book_state()
+    state["doc"]["nodes"] = many
+    a.save_book_state(state)
+    assert actions.book_sync(a, now=T0)["state"] == "written"
+    assert len(server(broker)["nodes"]) < 240 == len(a.book_state()["doc"]["nodes"])
+    assert [actions.book_sync(a, now=T0 + n)["state"] for n in (100, 1000, 100000)] == ["unchanged"] * 3
+
+
+def test_a_book_too_big_is_not_written_and_the_change_still_waits(tmp_path, broker):
+    a = make(tmp_path, "a")
+    state = a.book_state()
+    state["doc"]["nodes"] = {secrets.token_hex(32).upper(): {"added": 1, "removed": None, "f": {}} for _ in range(300)}
+    state["dirty"] = True
+    a.save_book_state(state)
+    assert actions.book_sync(a, now=T0)["state"] == "too-big"
+    assert TOPIC not in broker.retained and a.book_state()["dirty"]
 
 
 def test_an_older_book_put_back_does_not_undo_a_removal(tmp_path, broker):

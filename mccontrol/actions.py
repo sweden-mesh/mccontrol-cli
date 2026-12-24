@@ -1665,32 +1665,36 @@ def book_sync(store, now=None, client_factory=None, notice=True):
         return {"state": "off", "nodes": None, "removed": None, "counter": None, "notice": None}
     seed = store.seed()
     with _book_lock, plane.run():
-        state = store.book_state()
         got = plane.read_book(config, seed, client_factory=client_factory, store=store)
         remote_counter, remote = got if got else (None, None)
+        seen = store.book_state()["changes"]
         merged = book.merge(book_local(store), remote) if remote else book_local(store)
         book_take(store, merged)
         state = store.book_state()
-        state.update(doc=merged, last_sync=now, last_counter=max(state["last_counter"], remote_counter or 0))
-        need = (not book.same(merged, remote) if remote else bool(merged["nodes"])) or (
+        last_counter, last_write = max(state["last_counter"], remote_counter or 0), state["last_write"]
+        try:                            # what was written is cut to size: ours is cut the same way to compare
+            out = book.prune(dict(merged, at=now, by="cli"))
+            differs = not book.same(book.prune(dict(merged, at=remote.get("at"), by=remote.get("by"))), remote) \
+                if remote else bool(merged["nodes"])
+        except book.TooBig:
+            out, differs = None, True
+        need = differs or (
             remote is not None and now - int(remote.get("at") or 0) > BOOK_REWRITE_DAYS * 86400)
         result = "unchanged"
         if need and 0 <= now - state["last_write"] < BOOK_WRITE_GAP_SECS:     # below 0: the clock was ahead then
-            result, state["dirty"] = "waiting", True
+            result = "waiting"
+        elif out is None:
+            result = "too-big"
         elif need:
-            try:
-                out = book.prune(dict(merged, at=now, by="cli"))
-            except book.TooBig:
-                out = None
-                result = "too-big"
-            if out is not None:
-                counter = max(now, state["last_counter"] + 1)
-                plane.write_book(config, seed, book.seal_book(seed, out, counter), client_factory=client_factory,
-                                 store=store)
-                state.update(last_counter=counter, last_write=now, dirty=False)
-                result = "written"
-        else:
-            state["dirty"] = False
+            last_counter, last_write = max(now, last_counter + 1), now
+            plane.write_book(config, seed, book.seal_book(seed, out, last_counter), client_factory=client_factory,
+                             store=store)
+            result = "written"
+        state = store.book_state()      # read again: what the owner did while it was published is kept
+        state.update(doc=book.merge(state["doc"], merged), last_sync=now, last_counter=last_counter,
+                     last_write=last_write)
+        if result != "too-big":
+            state["dirty"] = result == "waiting" or state["changes"] != seen
         said = notice and not state["notice_shown"]      # said once, where someone reads it
         notice = BOOK_NOTICE if said else None
         state["notice_shown"] = state["notice_shown"] or said

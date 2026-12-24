@@ -380,7 +380,8 @@ class Store:
         entry = {"name": name, "node": node, "region": region, "notes": notes.strip(), "added": _now(),
                  "last_sent": None, "last_result": None, "key": key}
         if name:
-            entry["book_at"] = {"name": (_from_book or {}).get("name", _epoch())}
+            entry["book_at"] = {"name": _from_book["name"] if "name" in (_from_book or {})
+                                else self._book_stamp(key, "name")}
         devices.append(entry)
         if self.has_key() and node in self.hidden():
             self.unhide(node)           # added again by hand: discover may keep it current
@@ -398,7 +399,8 @@ class Store:
                 changed = [f for f in BOOK_FIELDS if f in changes and changes[f] != entry.get(f)]
                 if changed or _from_book is not None:
                     at = dict(entry.get("book_at") or {})
-                    at.update({f: _epoch() for f in changed})
+                    if _from_book is None:
+                        at.update({f: self._book_stamp(entry.get("key"), f, at.get(f)) for f in changed})
                     at.update(_from_book or {})
                     changes["book_at"] = at
                 if (changed or {"relay_paths", "relay_hears"} & set(changes)) and _from_book is None \
@@ -548,7 +550,7 @@ class Store:
         state = self._keyed("book")
         state.setdefault("doc", book.empty())
         for k, v in (("on", True), ("notice_shown", False), ("last_counter", 0), ("last_sync", 0),
-                     ("last_write", 0), ("dirty", False)):
+                     ("last_write", 0), ("dirty", False), ("changes", 0)):
             state.setdefault(k, v)
         old = self._keyed_path("hidden")
         legacy = set(self._keyed("hidden").get("nodes") or [])
@@ -578,6 +580,7 @@ class Store:
         if removed is not None:
             e["removed"] = max(e.get("removed") or 0, removed, (e.get("added") or 0) + 1)
         state["dirty"] = True
+        state["changes"] += 1
         self.save_book_state(state)
 
     def book_on(self, on=None):
@@ -589,10 +592,21 @@ class Store:
         return state["on"]
 
     def book_dirty(self):
+        """A change waits to be written. `changes` counts them, so that a sync can tell a change made
+        while it was publishing from the ones it took with it."""
         state = self.book_state()
-        if not state["dirty"]:
-            state["dirty"] = True
-            self.save_book_state(state)
+        state["dirty"] = True
+        state["changes"] += 1
+        self.save_book_state(state)
+
+    def _book_stamp(self, key, field, mine=0):
+        """The time for a new value of a book field: later than the one it replaces, here or in the
+        kept book, also when that was stamped by a clock that was ahead. The larger time wins a
+        merge, so the change would be undone."""
+        kept = None
+        if key and self.has_key():
+            kept = (self.book_state()["doc"]["nodes"].get(key.upper(), {}).get("f") or {}).get(BOOK_FIELDS[field])
+        return max(_epoch(), int(mine or 0) + 1, int(kept[1]) + 1 if book._stamped(kept) else 0)
 
     # -- mcc3: the shared secret with each node (IATA-2) --------------------------------
 
