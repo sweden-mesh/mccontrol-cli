@@ -185,9 +185,8 @@ def finish(store, leave_behind=False):
     os.replace(store.root / NEXT, store.key_path)
     os.chmod(kept, 0o600)
     (store.root / STATE).unlink(missing_ok=True)
-    state = store.book_state()                      # the old key's book is left to expire on the server
-    state.update(doc=book.merge(state["doc"], carried), on=old["on"], notice_shown=old["notice_shown"], dirty=True)
-    store.save_book_state(state)
+    with store.book_change() as state:              # the old key's book is left to expire on the server
+        state.update(doc=book.merge(state["doc"], carried), on=old["on"], notice_shown=old["notice_shown"], dirty=True)
     for d in store.devices():                       # the alive kept here was sealed to the replaced key
         if d.get("alive"):
             store.update_device(d["node"], alive=None)

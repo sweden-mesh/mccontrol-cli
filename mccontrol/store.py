@@ -13,11 +13,13 @@ Override the directory with MCCONTROL_HOME. Nothing here is ever sent anywhere e
 signed envelope, and the seed is never part of it.
 """
 
+import contextlib
 import datetime
 import json
 import os
 import pathlib
 import stat
+import threading
 
 from . import book, envelope, mcc3
 
@@ -52,6 +54,7 @@ DEFAULT_CONFIG = {
 
 # A device's fields that travel in the book, by the book's name for them; each change is stamped
 # in the device's `book_at` (Unix seconds), so the newest evidence wins a merge.
+_BOOK_LOCK = threading.RLock()       # around each read, change and save of the book's state
 BOOK_FIELDS = {"name": "name", "ver": "ver", "mesh_only": "meshOnly", "relay_choice": "relayChoice"}
 
 # Alt+1..9 on the main screen and `mccontrol alt <n>` on the command line: a command each,
@@ -570,34 +573,41 @@ class Store:
     def save_book_state(self, state):
         self._save_keyed("book", state)
 
+    @contextlib.contextmanager
+    def book_change(self):
+        """The book's state to change, saved at the end. One thread at a time: a removal in one screen
+        while another saves what it synced would be lost."""
+        with _BOOK_LOCK:
+            state = self.book_state()
+            yield state
+            self.save_book_state(state)
+
     def book_entry(self, key, added=None, removed=None):
         """The owner added (`added`) or removed (`removed`) the node with this whole key, at that time."""
-        state = self.book_state()
-        e = state["doc"]["nodes"].setdefault(key.upper(), {"added": None, "removed": None, "f": {}})
-        # the owner's latest act wins, even within the second of the one before it
-        if added is not None:
-            e["added"] = max(e.get("added") or 0, added, (e.get("removed") or 0) + 1)
-        if removed is not None:
-            e["removed"] = max(e.get("removed") or 0, removed, (e.get("added") or 0) + 1)
-        state["dirty"] = True
-        state["changes"] += 1
-        self.save_book_state(state)
+        with self.book_change() as state:
+            e = state["doc"]["nodes"].setdefault(key.upper(), {"added": None, "removed": None, "f": {}})
+            # the owner's latest act wins, even within the second of the one before it
+            if added is not None:
+                e["added"] = max(e.get("added") or 0, added, (e.get("removed") or 0) + 1)
+            if removed is not None:
+                e["removed"] = max(e.get("removed") or 0, removed, (e.get("added") or 0) + 1)
+            state["dirty"] = True
+            state["changes"] += 1
 
     def book_on(self, on=None):
         """Whether the book is on for the key in use; with `on`, switch it."""
         state = self.book_state()
         if on is not None and state["on"] != on:
-            state["on"] = on
-            self.save_book_state(state)
+            with self.book_change() as state:
+                state["on"] = on
         return state["on"]
 
     def book_dirty(self):
         """A change waits to be written. `changes` counts them, so that a sync can tell a change made
         while it was publishing from the ones it took with it."""
-        state = self.book_state()
-        state["dirty"] = True
-        state["changes"] += 1
-        self.save_book_state(state)
+        with self.book_change() as state:
+            state["dirty"] = True
+            state["changes"] += 1
 
     def _book_stamp(self, key, field, mine=0):
         """The time for a new value of a book field: later than the one it replaces, here or in the

@@ -4,6 +4,7 @@ written on the exact topic only, written only when it changed and at most once a
 clears the server's copy. Nothing here opens a broker."""
 import json
 import secrets
+import threading
 import types
 
 import pytest
@@ -244,6 +245,22 @@ def test_a_change_made_while_the_book_is_published_is_kept(tmp_path, broker, mon
         assert names(a) == [] and not book.listed(entry)
     else:
         assert names(a) == [(NODE, "Hill")] and entry["f"]["name"][0] == "Hill"
+
+
+def test_a_removal_in_another_thread_waits_for_the_save(tmp_path):
+    """The owner removes a node in one screen while another is saving the state it synced: between that
+    screen's read and its save, the removal has to wait, or the save undoes it."""
+    a = make(tmp_path, "a")
+    a.book_entry(NODE, added=T0)
+    remove = threading.Thread(target=a.book_entry, args=(NODE,), kwargs={"removed": T0 + 5})
+    with a.book_change() as state:
+        remove.start()
+        remove.join(0.2)
+        assert remove.is_alive(), "it waits"
+        state["last_sync"] = T0
+    remove.join(5)
+    state = a.book_state()
+    assert state["doc"]["nodes"][NODE]["removed"] == T0 + 5 and state["last_sync"] == T0 and state["dirty"]
 
 
 def test_a_book_cut_to_size_is_written_once(tmp_path, broker):

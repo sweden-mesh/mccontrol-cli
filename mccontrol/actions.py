@@ -1690,17 +1690,16 @@ def book_sync(store, now=None, client_factory=None, notice=True):
             plane.write_book(config, seed, book.seal_book(seed, out, last_counter), client_factory=client_factory,
                              store=store)
             result = "written"
-        state = store.book_state()      # read again: what the owner did while it was published is kept
-        state.update(doc=book.merge(state["doc"], merged), last_sync=now, last_counter=last_counter,
-                     last_write=last_write)
-        if result != "too-big":
-            state["dirty"] = result == "waiting" or state["changes"] != seen
-        said = notice and not state["notice_shown"]      # said once, where someone reads it
-        notice = BOOK_NOTICE if said else None
-        state["notice_shown"] = state["notice_shown"] or said
-        store.save_book_state(state)
+        with store.book_change() as state:      # read again: what the owner did while it was published is kept
+            state.update(doc=book.merge(state["doc"], merged), last_sync=now, last_counter=last_counter,
+                         last_write=last_write)
+            if result != "too-big":
+                state["dirty"] = result == "waiting" or state["changes"] != seen
+            said = notice and not state["notice_shown"]      # said once, where someone reads it
+            notice = BOOK_NOTICE if said else None
+            state["notice_shown"] = state["notice_shown"] or said
     return {"state": result, "nodes": sum(book.listed(e) for e in merged["nodes"].values()),
-            "removed": sum(not book.listed(e) for e in merged["nodes"].values()), "counter": state["last_counter"],
+            "removed": sum(not book.listed(e) for e in merged["nodes"].values()), "counter": last_counter,
             "notice": notice}
 
 
@@ -1718,9 +1717,8 @@ def book_off(store, client_factory=None):
     """Switch the book off: the server's copy cleared with an empty retained message, then no
     more reading or writing."""
     plane.write_book(store.config(), store.seed(), "", client_factory=client_factory, store=store)
-    state = store.book_state()
-    state.update(on=False, dirty=False, last_write=0, last_sync=0)
-    store.save_book_state(state)
+    with store.book_change() as state:
+        state.update(on=False, dirty=False, last_write=0, last_sync=0)
 
 
 def book_view(store):
