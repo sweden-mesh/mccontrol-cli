@@ -70,7 +70,7 @@ FORWARD_RESULT_SIZE = 1 + NONCE_LEN + FORWARD_RESULT_PLAIN + TAG_LEN            
 # 10 to 12 are lou-21's refusals of a guest forward, through a stranger's relay.
 FORWARD_STATUSES = ("answered", "no-answer", "off", "expired", "replay", "bad-body", "busy", "rate-limited",
                     "clock-unset", "send-failed", "guest-cap", "guests-full", "target-cap")
-FORWARD_ANSWERED, FORWARD_NO_ANSWER = 0, 1
+FORWARD_ANSWERED, FORWARD_NO_ANSWER, FORWARD_REPLAY = 0, 1, 4
 # What a relay's status means to a person. No answer is never a refusal.
 FORWARD_HELP = {
     0: "The relay sent the command and the node answered.",
@@ -79,7 +79,8 @@ FORWARD_HELP = {
        "both ways.",
     2: "Relaying is switched off on the relay. Send it: set relay own",
     3: "The relay got the request too late, or its clock and yours disagree. Nothing was sent.",
-    4: "The relay has already seen a newer request. Nothing was sent. Send again.",
+    4: "The relay has already seen this request or a newer one. If this one reached it twice, the first may have "
+       "been sent and the node may have run it. If a newer one came before it, nothing was sent.",
     5: "The relay refused the request, the route or the path. Nothing was sent.",
     6: "The relay is waiting for the answer to another command. Nothing was sent. Try again in two minutes.",
     7: "The relay has used its airtime for now, or the flood came too soon after its last one. Nothing was "
@@ -100,7 +101,8 @@ FORWARD_HELP_SV = {
        "båda håll.",
     2: "Reläfunktionen är avstängd på reläet. Skicka: set relay own",
     3: "Begäran kom för sent till reläet, eller så går dess klocka och din olika. Inget skickades.",
-    4: "Reläet har redan sett en nyare begäran. Inget skickades. Skicka igen.",
+    4: "Reläet har redan sett den här begäran eller en nyare. Kom den fram två gånger kan den första ha skickats, "
+       "och noden kan ha kört den. Kom en nyare före den skickades inget.",
     5: "Reläet nekade begäran, vägen eller sökvägen. Inget skickades.",
     6: "Reläet väntar på svaret på ett annat kommando. Inget skickades. Försök igen om två minuter.",
     7: "Reläet har använt sin sändningstid för stunden, eller så kom flooden för tätt efter den förra. Inget "

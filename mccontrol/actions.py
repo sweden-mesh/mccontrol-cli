@@ -659,6 +659,8 @@ def send_relay(store, command, device, relay, route="direct", path=None, dry_run
             line = "an answer came that does not open with this node's key; ignored"
         elif status == mcc3.FORWARD_NO_ANSWER:
             line = "no answer (not a refusal: the node may have run the command)"
+        elif status == mcc3.FORWARD_REPLAY:
+            line = f"no answer, the relay says {said['status']}: {mcc3.FORWARD_HELP[status]}"
         elif status in mcc3.FORWARD_HELP:
             line = f"not sent, the relay says {said['status']}: {mcc3.FORWARD_HELP[status]}"
         else:
@@ -678,9 +680,11 @@ def send_relay(store, command, device, relay, route="direct", path=None, dry_run
     heard = "" if said["snr"] is None else f", answer heard at {said['snr']:g} dB"
     sent = f": sent {said['sent']}{heard}" if said["sent"] else ""
     more = []
-    if got is None or got["status"] in (mcc3.FORWARD_ANSWERED, mcc3.FORWARD_NO_ANSWER):   # else nothing went on the air
+    if got is None or got["status"] in (mcc3.FORWARD_ANSWERED, mcc3.FORWARD_NO_ANSWER, mcc3.FORWARD_REPLAY):
+        # any other status: nothing went on the air
         more = _advice(store, device, command, result, RELAY_ROAD, direct=route == "direct",
-                       unknown=got is None or result is None and got["status"] == mcc3.FORWARD_ANSWERED)
+                       unknown=got is None or got["status"] == mcc3.FORWARD_REPLAY
+                       or result is None and got["status"] == mcc3.FORWARD_ANSWERED)
     return topic, payload, {node: result} if result is not None else {}, [f"{head}{sent}", f"{name[:12]:12} {line}"] + more + paths + note
 
 

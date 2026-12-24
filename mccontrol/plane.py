@@ -351,7 +351,7 @@ def forward(config, relay_key_hex, relay_keys, payload, counter, wait_secs=FORWA
                                     "mccontrol config --tls on --port 8883")
     topic = mcc3.command_topic(relay_key_hex)
     reply = mcc3.reply_topic(session()["rid"])
-    got = []
+    got, replay = [], []
     done = threading.Event()
 
     def on_message(_c, _u, msg):
@@ -363,6 +363,9 @@ def forward(config, relay_key_hex, relay_keys, payload, counter, wait_secs=FORWA
             return                      # a command's result, another relay's, or altered
         if r["counter"] != counter:
             return
+        if r["status"] == mcc3.FORWARD_REPLAY:     # MQTT can deliver it twice: the first copy's answer may still come
+            replay.append(r)
+            return
         got.append(r)
         done.set()
 
@@ -372,7 +375,7 @@ def forward(config, relay_key_hex, relay_keys, payload, counter, wait_secs=FORWA
         info = client.publish(topic, payload, qos=1)
         info.wait_for_publish(timeout=10)
         transport._wait(wait_secs, done.is_set, lambda: [], progress)
-    return topic, got[0] if got else None
+    return topic, next(iter(got or replay), None)
 
 
 # -- alive -----------------------------------------------------------------------------------

@@ -71,6 +71,8 @@ class FakeRelay:
             # first what must not count: another relay's result, and one for another forward
             strays = [mcc3.seal_forward_result(mcc3.node_keys(THIRD_SEED, OWNER), f["counter"], 5, 0),
                       mcc3.seal_forward_result(keys, f["counter"] - 1, 5, 0)]
+            if self.replayed:
+                strays.append(mcc3.seal_forward_result(keys, f["counter"], mcc3.FORWARD_REPLAY, 0))
             for body in strays + [good]:
                 self.on_message(self, None, types.SimpleNamespace(topic=mcc3.reply_topic(f["rid"]),
                                                                   payload=body.encode()))
@@ -88,7 +90,7 @@ def relay(monkeypatch):
     for name in ("published", "forwards", "subscribed"):
         setattr(FakeRelay, name, [])
     FakeRelay.status, FakeRelay.sent, FakeRelay.snr, FakeRelay.taught = 0, None, 22, None
-    FakeRelay.answer, FakeRelay.silent = (0, "OK"), False
+    FakeRelay.answer, FakeRelay.silent, FakeRelay.replayed = (0, "OK"), False, False
     monkeypatch.setattr(transport, "_client", FakeRelay)
     monkeypatch.setattr(transport, "_wait", lambda total, done, answered, progress: None)
     monkeypatch.setattr(beacon, "stats", lambda *a, **k: (_ for _ in ()).throw(beacon.BeaconError("none")))
@@ -338,9 +340,26 @@ def test_a_relays_own_status_is_shown_by_name(store, relay, status):
     name = mcc3.FORWARD_STATUSES[status]
     _t, _p, answers, lines = through(store)
     assert answers == {} and lines[0] == "through relay Bench (direct, no hops: only a node the relay hears itself)"
-    assert lines[1].startswith(f"Cabin        not sent, the relay says {name}: ")
+    said = "no answer" if name == "replay" else "not sent"
+    assert lines[1].startswith(f"Cabin        {said}, the relay says {name}: ")
     assert mcc3.FORWARD_HELP[status] in lines[1] and "refused: " not in lines[1]
     assert store.history(TARGET[:8])[-1]["relay"]["status"] == name
+
+
+def test_the_answer_counts_when_the_forward_reached_the_relay_twice(store, relay):
+    """MQTT may deliver it again. The relay answers "replay" to the copy, often before the node has answered."""
+    relay.replayed = True
+    _t, _p, answers, lines = through(store)
+    assert answers[TARGET[:8]].ok and lines[1] == "Cabin        OK [signed]"
+
+
+def test_a_replay_alone_leaves_open_whether_the_node_was_asked(store, relay):
+    """Not silence (no advice to flood), and no known count of refusals any more."""
+    store.update_device(TARGET[:8], silence={"direct": 1, "base": 4, "refused": None})
+    relay.status = mcc3.FORWARD_REPLAY
+    lines = through(store)[3]
+    assert len(lines) == 2 and lines[1].startswith("Cabin        no answer, the relay says replay: ")
+    assert store.device("cabin")["silence"] == {"direct": 1, "base": None, "refused": None}
 
 
 def test_a_refusal_by_the_target_is_the_targets_and_a_silent_relay_is_said(store, relay):
