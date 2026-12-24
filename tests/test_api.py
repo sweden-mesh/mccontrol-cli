@@ -47,6 +47,38 @@ def conform(method, path, status, ctype, payload):
         assert not errors, f"{payload['verb']} result: {errors}"
 
 
+def test_time_now_is_judged_as_the_number_it_is_sent_as(api):
+    """W-77: the check saw the words `time now`, which no node admits, and refused what the tool's
+    own help tells owners to send. The words with anything else in them stay refused."""
+    _server, url, _store = api
+    call(url, "PUT", "/sets/clock", {"steps": ["time NOW"]})
+    before = int(time.time())
+    for verb, body in (("send", {"command": "Time  now"}), ("run-set", {"set": "clock"})):
+        done = run(url, verb, {**body, "devices": ["meadow"]})
+        assert done["status"] == "done", done
+    sent = [e["command"] for e in call(url, "GET", "/devices/meadow/history")[1]["history"] if e["command"].startswith("time ")]
+    assert len(sent) == 2 and all(before <= int(c.split()[1]) <= time.time() for c in sent), sent
+    checked = call(url, "GET", "/commands/check?command=time%20now")[1]
+    assert (checked["command"], checked["refusal"], checked["mesh_refusal"]) == ("time now", None, None)
+    for typed in ("time then", "time now please", "time 12"):
+        status, body = call(url, "POST", "/jobs/send", {"command": typed, "devices": ["meadow"]})
+        assert (status, body["error"]["code"]) == (400, "refused"), typed
+        assert call(url, "GET", "/commands/check?command=" + typed.replace(" ", "%20"))[1]["refusal"], typed
+
+
+def test_time_now_passes_the_check_on_every_road(api):
+    """Over the mesh and through a relay too: that is where a node with a lost clock is reached.
+    A dry run signs and builds the request and sends nothing, so no radio is needed."""
+    _server, url, store = api
+    for node, key in (("A1B2C3D4", "A1B2C3D4" + "11" * 28), ("C4D5E6F7", "C4D5E6F7" + "22" * 28)):
+        store.update_device(node, key=key, ver="esp32s3-v1.18.0-lou-21-arrc-observer-1a2b3c4d")
+    for road in ({}, {"via": "mesh"}, {"via": "auto"}, {"via": "relay", "relay": "Far"}):
+        job = run(url, "send", {"command": "time now", "devices": ["A1B2C3D4"], "dry_run": True, **road})
+        assert job["status"] == "done", (road, job)
+        status, body = call(url, "POST", "/jobs/send", {"command": "time then", "devices": ["A1B2C3D4"], "dry_run": True, **road})
+        assert (status, body["error"]["code"]) == (400, "refused"), road
+
+
 def finish(url, job, seconds=10.0):
     end = time.monotonic() + seconds
     while time.monotonic() < end:

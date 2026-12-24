@@ -241,6 +241,7 @@ def _refusal(command, via, devices):
 
 def _vet(ctx, commands_, area, body, devices=None, via="mqtt"):
     """The deny list (the road's), the area rule and the cautions, before anything is signed."""
+    commands_ = [actions.clock_now(c) for c in commands_]
     for command in commands_:
         why = _refusal(command, via, devices)
         if why:

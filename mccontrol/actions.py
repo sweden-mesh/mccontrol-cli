@@ -266,6 +266,13 @@ AT_LOCAL = re.compile(r"at ([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}) (
 AT_UNIT_SECS = {"m": 60, "h": 3600, "d": 86400}
 
 
+def clock_now(command):
+    """`time now` as the node reads it, `time <epoch>`: this computer's clock, for a node whose own is
+    behind (lou-20, the mesh road) or ahead (lou-21, either road). Anything else comes back unchanged.
+    Every check judges this form; `send` makes it again for each node, so a late one is not set back."""
+    return f"time {int(time.time())}" if " ".join((command or "").split()).lower() == "time now" else command
+
+
 def at_moment(command, now=None):
     """`at +<n>m|h|d <command>` or `at <YYYY-MM-DD> <HH:MM> <command>` (this computer's local time)
     as the node reads it, `at <epoch> <command>` (lou-23). Anything else comes back unchanged."""
@@ -298,11 +305,7 @@ def send(store, command, device=None, region=None, dry_run=False, wait_secs=None
     Raises `envelope.EnvelopeError`, `transport.BrokerError`, `mesh.MeshError` or
     `store.StoreError`.
     """
-    # `time now`: this computer's clock, for a node whose own is behind (lou-20, the mesh road) or
-    # ahead (lou-21, either road).
-    if " ".join((command or "").split()).lower() == "time now":
-        command = f"time {int(time.time())}"
-    command = at_moment(command)
+    command = at_moment(clock_now(command))
     if via == RELAY_ROAD:
         if device is None:
             raise envelope.EnvelopeError(RELAY_ONE_NODE)

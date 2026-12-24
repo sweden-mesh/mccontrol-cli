@@ -363,7 +363,8 @@ def check_command(ctx, _p, query, _b):
     if not command:
         raise bad("command is required")
     d = device_of(ctx, query["device"]) if query.get("device") else None
-    return 200, {"command": command, "refusal": denylist.refusal(command), "caution": actions.caution(command),
+    typed, command = command, actions.clock_now(command)
+    return 200, {"command": typed, "refusal": denylist.refusal(command), "caution": actions.caution(command),
                  "transmits": envelope.is_transmit(command), "is_read": commands.is_read(command),
                  "needs": firmware.needs(command), "node": d["node"] if d else None,
                  "firmware": firmware.entry_for(d.get("ver"))[0] if d else None,
