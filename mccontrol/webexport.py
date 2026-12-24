@@ -125,7 +125,8 @@ def data():
             # what a relay says of a forward: its own numbers, apart from the result codes above
             "forward": {
                 "rule": "the status of a forward result. 0: the target's response is inside, with its own "
-                        "result code. 1 is silence, never a refusal. 2 and up: the relay sent nothing",
+                        "result code. 1 is silence, never a refusal. 2 and up: this delivery sent nothing; "
+                        "after 4 (replay) the first may have been sent",
                 "unknown": "unknown-{status}",
                 "statuses": {str(n): name for n, name in enumerate(mcc3.FORWARD_STATUSES)},
                 "help": {str(k): v for k, v in sorted(mcc3.FORWARD_HELP.items())},

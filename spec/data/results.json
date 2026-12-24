@@ -58,7 +58,7 @@
   "13": "Kommandot innehåller ett tecken som noden nekar: ett styrtecken, avgränsaren | eller trasig UTF-8."
  },
  "forward": {
-  "rule": "the status of a forward result. 0: the target's response is inside, with its own result code. 1 is silence, never a refusal. 2 and up: the relay sent nothing",
+  "rule": "the status of a forward result. 0: the target's response is inside, with its own result code. 1 is silence, never a refusal. 2 and up: this delivery sent nothing; after 4 (replay) the first may have been sent",
   "unknown": "unknown-{status}",
   "statuses": {
    "0": "answered",
