@@ -1650,8 +1650,9 @@ def book_due(store, now=None):
             or not store.book_on():
         return False
     state = store.book_state()
-    return now - state["last_sync"] > BOOK_READ_AFTER_SECS or (
-        state["dirty"] and now - state["last_write"] >= BOOK_WRITE_GAP_SECS)
+    # a stamp ahead of now is from a clock that was: due, or the book would wait until the clock is there
+    return not 0 <= now - state["last_sync"] <= BOOK_READ_AFTER_SECS or (
+        state["dirty"] and not 0 <= now - state["last_write"] < BOOK_WRITE_GAP_SECS)
 
 
 def book_sync(store, now=None, client_factory=None, notice=True):
@@ -1665,8 +1666,7 @@ def book_sync(store, now=None, client_factory=None, notice=True):
     seed = store.seed()
     with _book_lock, plane.run():
         state = store.book_state()
-        got = plane.read_book(config, seed, last_counter=state["last_counter"] or None,
-                              client_factory=client_factory, store=store)
+        got = plane.read_book(config, seed, client_factory=client_factory, store=store)
         remote_counter, remote = got if got else (None, None)
         merged = book.merge(book_local(store), remote) if remote else book_local(store)
         book_take(store, merged)
@@ -1675,7 +1675,7 @@ def book_sync(store, now=None, client_factory=None, notice=True):
         need = (not book.same(merged, remote) if remote else bool(merged["nodes"])) or (
             remote is not None and now - int(remote.get("at") or 0) > BOOK_REWRITE_DAYS * 86400)
         result = "unchanged"
-        if need and now - state["last_write"] < BOOK_WRITE_GAP_SECS:
+        if need and 0 <= now - state["last_write"] < BOOK_WRITE_GAP_SECS:     # below 0: the clock was ahead then
             result, state["dirty"] = "waiting", True
         elif need:
             try:

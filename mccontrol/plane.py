@@ -517,10 +517,11 @@ def scan(config, seed_hex, cache, wait_secs=10.0, progress=None, client_factory=
 BOOK_WAIT_SECS = 2.0            # the retained book comes right after the subscription, or not at all
 
 
-def read_book(config, seed_hex, last_counter=None, wait_secs=BOOK_WAIT_SECS, client_factory=None, store=None):
+def read_book(config, seed_hex, wait_secs=BOOK_WAIT_SECS, client_factory=None, store=None):
     """The retained book on the exact `mcc/book/<ID>` (never `mcc/book/+`: the ID is the book's
     secret): `(counter, doc)`, or None when there is none, it is empty, or it does not open (a
-    reader refuses silently and changes nothing). Reads only."""
+    reader refuses silently and changes nothing). A counter lower than one seen before is no reason
+    to refuse: another writer's clock may be behind, and merging loses nothing. Reads only."""
     topic = book.topic(book.book_ids(seed_hex)[0])
     got = {}
     done = threading.Event()
@@ -538,7 +539,7 @@ def read_book(config, seed_hex, last_counter=None, wait_secs=BOOK_WAIT_SECS, cli
     if not payload:
         return None
     try:
-        return book.open_book(seed_hex, book.book_ids(seed_hex)[0], payload, last_counter=last_counter)
+        return book.open_book(seed_hex, book.book_ids(seed_hex)[0], payload)
     except mcc3.Refused:
         return None
 
