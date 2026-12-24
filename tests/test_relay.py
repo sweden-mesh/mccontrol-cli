@@ -73,9 +73,15 @@ class FakeRelay:
                       mcc3.seal_forward_result(keys, f["counter"] - 1, 5, 0)]
             if self.replayed:
                 strays.append(mcc3.seal_forward_result(keys, f["counter"], mcc3.FORWARD_REPLAY, 0))
-            for body in strays + [good]:
+            def say(body):
                 self.on_message(self, None, types.SimpleNamespace(topic=mcc3.reply_topic(f["rid"]),
                                                                   payload=body.encode()))
+            for body in strays:
+                say(body)
+            if self.replayed:                      # the node's answer takes its time over the air
+                FakeRelay.later.append(lambda: say(good))
+            else:
+                say(good)
         return types.SimpleNamespace(wait_for_publish=lambda timeout=0: None)
 
     def loop_stop(self):
@@ -91,8 +97,13 @@ def relay(monkeypatch):
         setattr(FakeRelay, name, [])
     FakeRelay.status, FakeRelay.sent, FakeRelay.snr, FakeRelay.taught = 0, None, 22, None
     FakeRelay.answer, FakeRelay.silent, FakeRelay.replayed = (0, "OK"), False, False
+    FakeRelay.later = []
     monkeypatch.setattr(transport, "_client", FakeRelay)
-    monkeypatch.setattr(transport, "_wait", lambda total, done, answered, progress: None)
+
+    def wait(total, done, answered, progress):     # as the real one: over as soon as done() says so
+        while not done() and FakeRelay.later:
+            FakeRelay.later.pop(0)()
+    monkeypatch.setattr(transport, "_wait", wait)
     monkeypatch.setattr(beacon, "stats", lambda *a, **k: (_ for _ in ()).throw(beacon.BeaconError("none")))
     plane.new_session()
     yield FakeRelay
@@ -542,6 +553,8 @@ def test_the_command_line_takes_a_relay_a_route_and_a_path(home, relay, capsys):
     assert cli.main(["send", "cabin", "ver", "--via", "relay:bench", "--path", "none"]) == 0
     relay.status = 7
     assert cli.main(["send", "cabin", "ver", "--via", "relay:bench", "--path", "none"]) == 0
+    relay.status = mcc3.FORWARD_REPLAY
+    assert cli.main(["send", "cabin", "ver", "--via", "relay:bench", "--path", "none"]) == 0
     capsys.readouterr()
     assert cli.main(["history", "cabin"]) == 0
     rows = capsys.readouterr().out.splitlines()
@@ -549,6 +562,7 @@ def test_the_command_line_takes_a_relay_a_route_and_a_path(home, relay, capsys):
     assert rows[1].endswith("[Bench, flood, sent flood, 5.5 dB]") and rows[2].endswith("[Bench, direct, sent direct, 5.5 dB]")
     assert rows[3].endswith("no answer  [Bench, direct, sent direct]")
     assert rows[4].endswith("not sent: relay rate-limited  [Bench, direct]") and "refused" not in rows[4]
+    assert rows[5].endswith("no answer: relay replay  [Bench, direct]")
 
 
 def test_a_plain_path_of_whole_three_byte_hashes_gets_a_note_and_is_sent_as_given(home, relay, capsys):

@@ -80,8 +80,10 @@ What comes back
     busy          another command was waiting on the relay.
     off           relaying is switched off on the relay.
     clock-unset   the relay has no clock yet.
-    expired, replay, bad-body, send-failed   nothing was sent.
-  With every word but "no answer", nothing went on the air.
+    expired, bad-body, send-failed   nothing was sent.
+    replay        the relay had already seen this request or a newer
+                  one. If it came twice, the first may have been sent.
+  With every word but "no answer" and replay, nothing went on the air.
 
 Switch relaying
   set relay any    relays for you and, within its caps, for other

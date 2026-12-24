@@ -788,7 +788,7 @@ def _history(api, args):
         relay = line.get("relay")
         if relay:
             if line["code"] is None and relay["status"] not in ("answered", "no-answer"):
-                out = f"not sent: relay {relay['status']}" if relay["status"] else "no answer from the relay"
+                out = "no answer: relay replay" if relay["status"] == "replay" else f"not sent: relay {relay['status']}" if relay["status"] else "no answer from the relay"
             snr = "" if relay["snr"] is None else f", {relay['snr']:g} dB"
             out += f"  [{relay['name']}, {relay['route']}{', sent ' + relay['sent'] if relay['sent'] else ''}{snr}]"
         print(f"{line['at']}  {line.get('road', 'mqtt'):4} {line['command']:34} {out}")

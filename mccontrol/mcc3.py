@@ -80,7 +80,8 @@ FORWARD_HELP = {
     2: "Relaying is switched off on the relay. Send it: set relay own",
     3: "The relay got the request too late, or its clock and yours disagree. Nothing was sent.",
     4: "The relay has already seen this request or a newer one. If this one reached it twice, the first may have "
-       "been sent and the node may have run it. If a newer one came before it, nothing was sent.",
+       "been sent and the node may have run it. If a newer one came before it, nothing was sent. "
+       "Check with a get command before you send again.",
     5: "The relay refused the request, the route or the path. Nothing was sent.",
     6: "The relay is waiting for the answer to another command. Nothing was sent. Try again in two minutes.",
     7: "The relay has used its airtime for now, or the flood came too soon after its last one. Nothing was "
@@ -102,7 +103,8 @@ FORWARD_HELP_SV = {
     2: "Reläfunktionen är avstängd på reläet. Skicka: set relay own",
     3: "Begäran kom för sent till reläet, eller så går dess klocka och din olika. Inget skickades.",
     4: "Reläet har redan sett den här begäran eller en nyare. Kom den fram två gånger kan den första ha skickats, "
-       "och noden kan ha kört den. Kom en nyare före den skickades inget.",
+       "och noden kan ha kört den. Kom en nyare före den skickades inget. "
+       "Kontrollera med ett get-kommando innan du skickar igen.",
     5: "Reläet nekade begäran, vägen eller sökvägen. Inget skickades.",
     6: "Reläet väntar på svaret på ett annat kommando. Inget skickades. Försök igen om två minuter.",
     7: "Reläet har använt sin sändningstid för stunden, eller så kom flooden för tätt efter den förra. Inget "
