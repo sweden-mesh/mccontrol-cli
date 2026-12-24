@@ -3,6 +3,7 @@
 import json
 import pathlib
 import secrets
+import time
 
 import pytest
 
@@ -256,6 +257,31 @@ def test_a_list_cut_to_size_elsewhere_by_another_program_is_not_written_again():
     assert book.differs(mine, dict(server, nodes={k: e for k, e in shorter.items() if k != live}))      # it lacks a node
     assert book.differs(mine, dict(server, nodes={**shorter, gone[0]: {"added": 1}}))         # it lists a removed one
     assert book.differs(mine, dict(server, nodes={**shorter, live: {"added": 1, "f": {"name": ["Old", 1]}}}))
+
+
+def test_a_removal_the_server_has_not_heard_of_is_not_cut_away():
+    """The oldest removal goes first, but not while the server still lists that node: the program that
+    lists it would never hear of the removal, and the two would write over each other for ever."""
+    many = {secrets.token_hex(32).upper(): {"added": 1, "removed": None if i < 120 else 1000 + i, "f": {}}
+            for i in range(240)}
+    mine = {"v": 1, "at": 5, "by": "cli", "nodes": many}
+    oldest, other = sorted((k for k, e in many.items() if e["removed"]), key=lambda k: many[k]["removed"])[:2]
+    server = {"v": 1, "at": 9, "by": "web", "nodes": {oldest: {"added": 1, "f": {}}, other: {"added": 1, "removed": 2}}}
+    assert oldest not in book.prune(mine)["nodes"]
+    out = book.prune(mine, server)
+    assert book.fits(out) and oldest in out["nodes"] and other not in out["nodes"]
+    # When not even that removal fits, nothing is written, and the owner is told.
+    full = {k: ({**e, "removed": None} if k != oldest else e) for k, e in many.items()}
+    with pytest.raises(book.TooBig):
+        book.prune(dict(mine, nodes=full), server)
+
+
+@pytest.mark.parametrize("text", ['"' + '\\"' * 150_000, '"' + '\\"' * 150_000 + "\\", "[" * 40 + '"]]'])
+def test_a_text_without_its_last_quote_is_looked_through_once(text):
+    """Looked for again from every quote, 300,000 characters took minutes. The time is the test's own."""
+    began = time.monotonic()
+    assert book._too_deep(text) is text.startswith("[")
+    assert time.monotonic() - began < 5
 
 
 def test_a_list_that_fits_is_compared_whole():

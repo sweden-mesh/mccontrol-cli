@@ -1672,17 +1672,17 @@ def book_sync(store, now=None, client_factory=None, notice=True):
         book_take(store, merged)
         state = store.book_state()
         last_counter, last_write = max(state["last_counter"], remote_counter or 0), state["last_write"]
+        differs = book.differs(merged, remote) if remote else bool(merged["nodes"])
         try:
-            out = book.prune(dict(merged, at=now, by="cli"))
-            differs = book.differs(merged, remote) if remote else bool(merged["nodes"])
-        except book.TooBig:
-            out, differs = None, True
+            out = book.prune(dict(merged, at=now, by="cli"), remote)
+        except book.TooBig:      # here: another program's DEFLATE can be smaller
+            out = None
         need = differs or (
             remote is not None and now - int(remote.get("at") or 0) > BOOK_REWRITE_DAYS * 86400)
         result = "unchanged"
         if need and 0 <= now - state["last_write"] < BOOK_WRITE_GAP_SECS:     # below 0: the clock was ahead then
             result = "waiting"
-        elif out is None:
+        elif need and out is None:
             result = "too-big"
         elif need:
             last_counter, last_write = max(now, last_counter + 1), now

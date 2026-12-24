@@ -288,6 +288,32 @@ def test_a_book_cut_to_size_is_written_once(tmp_path, broker):
     assert [actions.book_sync(a, now=T0 + n)["state"] for n in (100, 1000, 100000)] == ["unchanged"] * 3
 
 
+def test_two_stores_agree_on_a_removal_that_would_be_cut_away(tmp_path, broker):
+    """a removed the node long ago; b was away since, and still lists it."""
+    many = {secrets.token_hex(32).upper(): {"added": 1, "removed": None if i < 120 else 1000 + i, "f": {}}
+            for i in range(240)}
+    oldest = min((k for k, e in many.items() if e["removed"]), key=lambda k: many[k]["removed"])
+    a, b = make(tmp_path, "a"), make(tmp_path, "b")
+    for store, nodes in ((a, many), (b, {k: dict(e, removed=None) for k, e in many.items() if e["removed"] is None or k == oldest})):
+        state = store.book_state()
+        state["doc"]["nodes"] = nodes
+        store.save_book_state(state)
+    said = [[actions.book_sync(s, now=T0 + 1000 * n + 100 * i)["state"] for i, s in enumerate((a, b))] for n in range(5)]
+    assert said[2:] == [["unchanged"] * 2] * 3, said
+    assert not book.listed(b.book_state()["doc"]["nodes"][oldest])
+
+
+def test_a_book_the_server_holds_is_not_too_big_here(tmp_path, broker, monkeypatch):
+    """Another program's DEFLATE can be smaller: what it could write needs no write from here."""
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    assert actions.book_sync(a, now=T0)["state"] == "written"
+    monkeypatch.setattr(book, "MAX_BODY", 20)
+    assert actions.book_sync(a, now=T0 + 100)["state"] == "unchanged"
+    a.add_device("Dal", "B" * 64, "", key="B" * 64)
+    assert actions.book_sync(a, now=T0 + 200)["state"] == "too-big"
+
+
 def test_a_book_too_big_is_not_written_and_the_change_still_waits(tmp_path, broker):
     a = make(tmp_path, "a")
     state = a.book_state()
