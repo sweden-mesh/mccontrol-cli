@@ -214,6 +214,33 @@ def test_a_clock_that_was_ahead_does_not_hold_the_next_write(tmp_path, broker, m
     assert book.open_book(OWNER_SEED, BOOK_ID, broker.retained[TOPIC])[0] == T0 + 7201   # still above the last
 
 
+@pytest.mark.parametrize(("since", "state"), [
+    (-1, "written"),    # the clock was ahead at the last write: not held
+    (0, "waiting"),     # the same second
+    (59, "waiting"),    # the last second of the minute
+    (60, "written"),    # the minute is over
+])
+def test_the_minute_between_writes_at_its_limits(tmp_path, broker, monkeypatch, since, state):
+    monkeypatch.delenv("MCCONTROL_BOOK_AUTO")
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    actions.book_sync(a, now=T0)
+    a.add_device("Far", STRANGER, "", key=STRANGER)
+    # at -1 the last read is ahead too, which alone makes a sync due
+    assert actions.book_due(a, now=T0 + since) == (state == "written")
+    assert actions.book_sync(a, now=T0 + since)["state"] == state
+
+
+@pytest.mark.parametrize(("since", "due"), [(-1, True), (0, False), (300, False), (301, True)])
+def test_when_the_book_is_read_again(tmp_path, broker, monkeypatch, since, due):
+    monkeypatch.delenv("MCCONTROL_BOOK_AUTO")
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    actions.book_sync(a, now=T0)
+    assert not a.book_state()["dirty"]
+    assert actions.book_due(a, now=T0 + since) is due
+
+
 def test_a_book_that_does_not_open_is_ignored_and_replaced(tmp_path, broker):
     a = make(tmp_path, "a")
     other = book.seal_book("33" * 32, {"v": 1, "at": 1, "by": "cli", "nodes": {
