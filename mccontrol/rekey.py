@@ -224,7 +224,7 @@ def abort(store, leave_behind=False):
         raise RekeyError(f"{', '.join(unsure)} may have taken the next key: its answer was never seen. Run send for it "
                          f"again, or abort with --leave-behind (the next key is kept in the store's folder)")
     kept = None
-    if _states(store):                  # a node took the offer, and the proof followed
+    if _states(store) or not (store.root / STATE).is_file():    # a node took the offer, or the notes are lost
         kept = store.root / f"key.aborted-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}.seed"
         os.replace(store.root / NEXT, kept)
         os.chmod(kept, 0o600)

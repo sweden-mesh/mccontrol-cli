@@ -112,6 +112,12 @@ def test_a_node_on_the_next_key_counts_also_when_the_device_list_does_not_show_i
         rekey.abort(store)
 
 
+def test_an_abort_that_has_lost_its_notes_keeps_the_key(store):
+    rekey.start(store)
+    (store.root / rekey.STATE).unlink()
+    assert rekey.abort(store).is_file(), "nobody can say that no node has it"
+
+
 def test_finish_counts_nodes_that_are_out_of_the_list(store):
     """One proved, one unsure, both taken out of the list: finish names the unsure one, and is not a dead end."""
     other = next(d for d in store.devices() if d["name"] != "solar" and not rekey.why_not(d))
