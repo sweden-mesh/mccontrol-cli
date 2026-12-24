@@ -4,7 +4,7 @@ import stat
 
 import pytest
 
-from mccontrol import actions, envelope, rekey, store as st
+from mccontrol import actions, envelope, mcc3, plane, rekey, store as st, transport
 
 A = "A1" * 32
 B = "B2" * 32
@@ -240,3 +240,117 @@ def test_the_text_of_a_send_is_its_result_line_not_the_advice_under_it(store, mo
     lines = ["over the mesh through tcp:x: direct, 2 hop(s)", "solar        no answer", f"{'':12} it may be out of airtime"]
     monkeypatch.setattr(rekey.actions, "send", lambda *a, **k: (None, None, {}, lines))
     assert rekey._send(store, store, "rekey", store.device("solar"), via="mesh") == (False, "solar        no answer")
+
+
+# -- the command line, start to finish -----------------------------------------------------------
+
+@pytest.fixture
+def cli(store, monkeypatch, capsys):
+    """`run(args, answers)` -> (exit code, what was printed, what was sent). Only the sending is made up."""
+    monkeypatch.setenv("MCCONTROL_HOME", str(store.root))
+    real = rekey.rotate
+
+    def run(*args, answers=None):
+        send, sent = scripted(answers or {})
+        monkeypatch.setattr(rekey, "rotate", lambda *a, **kw: real(*a, send=send, **kw))
+        code = rekey.main(list(args))
+        got = capsys.readouterr()
+        return code, got.out + got.err, sent
+    return run
+
+
+def test_the_command_line_from_start_to_finish(store, cli):
+    code, said, sent = cli("start")
+    assert code == 0 and rekey.next_store(store).public_key() in said and sent == []
+    code, said, sent = cli("send", "solar", "--via", "relay:relay")
+    assert code == 0 and [s[3:] for s in sent] == [("relay", "relay")] * 2, "both commands went through that relay"
+    code, said, _ = cli("status")
+    assert code == 0
+    lines = {line[:20].strip(): line[21:] for line in said.splitlines()}
+    assert (lines["solar"], lines["relay"]) == ("on the next key", "not on the next key")
+    assert lines["old"].startswith("cannot: ") and lines["unread"].startswith("cannot: ")
+    code, said, _ = cli("finish")
+    assert code == 1 and "not proved on the next key: relay" in said and rekey.started(store)
+    code, _said, sent = cli("send", "--all")
+    assert code == 0 and {s[2] for s in sent} == {"relay"}, "a node without MQTT is not in --all"
+    code, said, _ = cli("finish")
+    assert code == 0 and store.public_key() in said and "not proved on the new key" in said and "old, unread" in said
+    assert not rekey.started(store)
+
+
+def test_the_command_line_says_what_it_refuses_and_returns_1(store, cli):
+    assert cli("send", "solar")[:2] == (1, "mccontrol: no key rotation is under way: python -m mccontrol.rekey start\n")
+    assert "no key rotation is under way" in cli("status")[1]
+    cli("start")
+    for args, why in ((("send",), "name the node, or --all"), (("send", "nobody"), "name the node, or --all"),
+                      (("send", "solar", "--via", "relay:nobody"), "no such relay: nobody"),
+                      (("send", "old"), "has no rekey"), (("finish",), "not proved")):
+        code, said, sent = cli(*args)
+        assert code == 1 and why in said and sent == [], args
+
+
+def test_the_command_line_aborts_and_says_where_an_unsure_key_is_kept(store, cli):
+    cli("start")
+    code, said, _ = cli("abort")
+    assert code == 0 and "aborted" in said and "kept at" not in said
+    cli("start")
+    assert cli("send", "solar", answers={(True, "ver", "solar"): False})[0] == 1
+    assert cli("abort")[0] == 1
+    code, said, _ = cli("abort", "--leave-behind")
+    kept = next(store.root.glob("key.aborted-*.seed"))
+    assert code == 0 and str(kept) in said
+
+
+@pytest.mark.parametrize("outcome, words", [("written", "is written under the new key"), ("waiting", "on the next sync"),
+                                            (transport.BrokerError("down"), "the server was not reached")])
+def test_finish_says_what_became_of_the_node_book(store, cli, monkeypatch, outcome, words):
+    def sync(_store):
+        if isinstance(outcome, Exception):
+            raise outcome
+        return {"state": outcome}
+    monkeypatch.setattr(st.Store, "book_on", lambda _s: True)
+    monkeypatch.setattr(actions, "book_sync", sync)
+    cli("start")
+    code, said, _ = cli("finish", "--leave-behind")
+    assert code == 0 and words in said, "a server that is down does not undo the finish"
+
+
+# -- the hop through a relay ---------------------------------------------------------------------
+
+def test_through_a_relay_every_way_it_can_answer(store, monkeypatch):
+    """The relay's own words (nothing, a refusal), an answer under another key, a node's no, and its yes."""
+    rekey.start(store)
+    solar, relay = store.device("solar"), store.device("relay")
+    hops, reply = [], {}
+
+    def forward(_config, relay_key, relay_keys, _payload, _counter, **_kw):
+        hops.append((relay_key, relay_keys == rekey.next_store(store).owner_keys(A)))
+        return "topic", reply["make"]()
+    monkeypatch.setattr(plane, "forward", forward)
+
+    def answer(signer, code, text):
+        body = lambda: mcc3.seal_mesh_response(signer.owner_keys(B), 0, store.device("solar")["counter"], code, 0, text)[4:]
+        return lambda: {"status": mcc3.FORWARD_ANSWERED, "response": body()}
+    said = lambda: rekey._send(store, store, "ver", solar, via="relay", relay=relay)
+
+    reply["make"] = lambda: None
+    assert said() == (False, "the relay said nothing")
+    reply["make"] = lambda: {"status": mcc3.FORWARD_REPLAY}
+    assert said() == (False, "the relay says replay")
+    reply["make"] = answer(rekey.next_store(store), 0, "OK")
+    assert said() == (False, "an answer came that does not open with this key")
+    reply["make"] = answer(store, 1, "Err - no")
+    assert said()[0] is False
+    reply["make"] = answer(store, 0, "OK")
+    assert said() == (True, "OK")
+    assert hops[-1] == (A, False), "the relay is still on the key in use"
+    rekey._set_state(store, relay["node"], rekey.NEW)
+    assert said()[0] is True and hops[-1] == (A, True), "a relay that has moved is spoken to with the next key"
+    with pytest.raises(rekey.RekeyError, match="name the relay"):
+        rekey._send(store, store, "ver", solar, via="relay")
+
+
+def test_over_mqtt_silence_is_not_a_yes(store, monkeypatch):
+    replies = {}
+    monkeypatch.setattr(actions, "send", lambda *_a, **_k: ("t", b"", replies, ["no answer", "  try again later"]))
+    assert rekey._send(store, store, "ver", store.device("relay")) == (False, "no answer")
