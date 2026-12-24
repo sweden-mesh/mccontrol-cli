@@ -303,6 +303,22 @@ def test_two_stores_agree_on_a_removal_that_would_be_cut_away(tmp_path, broker):
     assert not book.listed(b.book_state()["doc"]["nodes"][oldest])
 
 
+def test_many_removed_at_once_from_a_full_book_reach_the_other_store(tmp_path, broker):
+    """A removal is almost as big as a node, so they do not all fit at once."""
+    many = {secrets.token_hex(32).upper(): {"added": 1, "removed": None, "f": {}} for _ in range(130)}
+    a, b = make(tmp_path, "a"), make(tmp_path, "b")
+    state = a.book_state()
+    state["doc"]["nodes"] = many
+    a.save_book_state(state)
+    assert [actions.book_sync(s, now=T0 + 10 * i)["state"] for i, s in enumerate((a, b))] == ["written", "unchanged"]
+    state = a.book_state()
+    state["doc"]["nodes"] = {k: dict(e, removed=T0 + i if i < 60 else None) for i, (k, e) in enumerate(many.items())}
+    a.save_book_state(state)
+    said = [[actions.book_sync(s, now=T0 + 1000 * n + 100 * i)["state"] for i, s in enumerate((a, b))] for n in range(1, 7)]
+    assert "too-big" not in sum(said, []) and said[-1] == ["unchanged"] * 2, said
+    assert sum(book.listed(e) for e in b.book_state()["doc"]["nodes"].values()) == 70
+
+
 def test_a_book_the_server_holds_is_not_too_big_here(tmp_path, broker, monkeypatch):
     """Another program's DEFLATE can be smaller: what it could write needs no write from here."""
     a = make(tmp_path, "a")
