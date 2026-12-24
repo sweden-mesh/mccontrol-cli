@@ -263,6 +263,17 @@ def test_a_removal_in_another_thread_waits_for_the_save(tmp_path):
     assert state["doc"]["nodes"][NODE]["removed"] == T0 + 5 and state["last_sync"] == T0 and state["dirty"]
 
 
+def test_moving_the_old_list_in_waits_for_another_threads_save(tmp_path):
+    a = make(tmp_path, "a")
+    reads = threading.Thread(target=a.book_state)      # the first read may move the old list in, and save
+    with a.book_change():
+        reads.start()
+        reads.join(0.2)
+        assert reads.is_alive(), "it waits"
+    reads.join(5)
+    assert not reads.is_alive()
+
+
 def test_a_book_cut_to_size_is_written_once(tmp_path, broker):
     """120 listed nodes and 120 removed ones do not fit: the oldest removals are left out, so the
     server's copy differs from ours for good. That must not mean a write at every sync."""

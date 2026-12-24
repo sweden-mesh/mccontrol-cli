@@ -550,25 +550,26 @@ class Store:
     # written, and whether a change waits to be written.
 
     def book_state(self):
-        state = self._keyed("book")
-        state.setdefault("doc", book.empty())
-        for k, v in (("on", True), ("notice_shown", False), ("last_counter", 0), ("last_sync", 0),
-                     ("last_write", 0), ("dirty", False), ("changes", 0)):
-            state.setdefault(k, v)
-        old = self._keyed_path("hidden")
-        legacy = set(self._keyed("hidden").get("nodes") or [])
-        if legacy:                      # the removals kept before the book: each whole key from the store's tries
-            at = int(old.stat().st_mtime)
-            keys = {k[:envelope.NODE_HEX_LEN]: k for k in self.tried()}
-            moved = {n for n in legacy if n in keys}
-            for n in sorted(moved):
-                e = state["doc"]["nodes"].setdefault(keys[n], {"added": None, "removed": None, "f": {}})
-                e["removed"] = max(e.get("removed") or 0, at)
-            if moved:
-                state["dirty"] = True
-                self._save_keyed("book", state)
-                self._save_keyed("hidden", {"nodes": sorted(legacy - moved)})
-        return state
+        with _BOOK_LOCK:                # it may move the old list in, a change of its own
+            state = self._keyed("book")
+            state.setdefault("doc", book.empty())
+            for k, v in (("on", True), ("notice_shown", False), ("last_counter", 0), ("last_sync", 0),
+                         ("last_write", 0), ("dirty", False), ("changes", 0)):
+                state.setdefault(k, v)
+            old = self._keyed_path("hidden")
+            legacy = set(self._keyed("hidden").get("nodes") or [])
+            if legacy:                      # the removals kept before the book: each whole key from the store's tries
+                at = int(old.stat().st_mtime)
+                keys = {k[:envelope.NODE_HEX_LEN]: k for k in self.tried()}
+                moved = {n for n in legacy if n in keys}
+                for n in sorted(moved):
+                    e = state["doc"]["nodes"].setdefault(keys[n], {"added": None, "removed": None, "f": {}})
+                    e["removed"] = max(e.get("removed") or 0, at)
+                if moved:
+                    state["dirty"] = True
+                    self._save_keyed("book", state)
+                    self._save_keyed("hidden", {"nodes": sorted(legacy - moved)})
+            return state
 
     def save_book_state(self, state):
         self._save_keyed("book", state)
