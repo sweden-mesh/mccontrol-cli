@@ -96,8 +96,15 @@ def why_not(device):
 def status(store):
     if not started(store):
         raise RekeyError("no key rotation is under way: python -m mccontrol.rekey start")
-    states = _states(store)
-    return [(d, CANNOT if why_not(d) else states.get(d["node"], OLD)) for d in store.devices()]
+    states = _states(store)             # what a node was sent weighs more than what its kept version says now
+    return [(d, states[d["node"]] if states.get(d["node"]) in (NEW, OFFERED) else CANNOT if why_not(d) else OLD)
+            for d in store.devices()]
+
+
+def _in_state(store, state):
+    """The names of the nodes in `state`, those no longer in the device list by their ID."""
+    known = {d["node"]: d.get("name") or d["node"] for d in store.devices()}
+    return [known.get(node, node) for node, s in _states(store).items() if s == state]
 
 
 def _signer(store, device):
@@ -157,7 +164,7 @@ def rotate(store, device, via="mqtt", relay=None, route="direct", path=None, wai
             _set_state(store, device["node"], OFFERED)
             state = OFFERED
         elif state != OFFERED:
-            return state, lines + [f"{name}: no yes to the next key; the key in use still works on it"]
+            return state, lines + [f"{name}: no yes to the next key; nothing was changed on it"]
         # Offered before, and the answer to its proof was never seen: it may have taken the next key, and
         # then it is silent to the key in use. Only the next key can tell.
     ok, text = send(store, new, CONFIRM_COMMAND, device, **kw)
@@ -165,6 +172,8 @@ def rotate(store, device, via="mqtt", relay=None, route="direct", path=None, wai
     if ok:
         _set_state(store, device["node"], NEW)
         return NEW, lines + [f"{name}: on the next key"]
+    if state == NEW:
+        return state, lines + [f"{name}: no answer now; it took the next key before, and is still on it"]
     return state, lines + [f"{name}: no answer under the next key, so it is on one of the two keys. Run this "
                            f"again; until it answers, both keys are needed."]
 
@@ -176,7 +185,7 @@ def finish(store, leave_behind=False):
     waiting = [d for d in left if not why_not(d)]
     if waiting and not leave_behind:
         names = ", ".join(d.get("name") or d["node"] for d in waiting)
-        raise RekeyError(f"still on the key in use: {names}. Rotate them, or finish with --leave-behind "
+        raise RekeyError(f"not proved on the next key: {names}. Rotate them, or finish with --leave-behind "
                          f"(they then answer only the replaced key, kept in the store's folder)")
     if not any(s == NEW for _d, s in status(store)) and not leave_behind:
         raise RekeyError("no node has taken the next key; nothing to finish (python -m mccontrol.rekey abort forgets it)")
@@ -197,20 +206,27 @@ def finish(store, leave_behind=False):
 
 
 def abort(store, leave_behind=False):
-    """Forget the next key. Refused while a node has taken it and, unless told to leave them behind, while one may
-    have: a node on a key that is forgotten can only be reached over USB."""
+    """Stop using the next key. Refused while a node has taken it and, unless told to leave them behind, while one
+    may have. A key that any node took the offer of is kept beside the store's, never deleted: a node may obey only it.
+    Returns the path it is kept at, or None when no node did."""
     if not started(store):
         raise RekeyError("no key rotation is under way")
-    taken = [d.get("name") or d["node"] for d, s in status(store) if s == NEW]
+    taken = _in_state(store, NEW)
     if taken:
-        raise RekeyError(f"{', '.join(taken)} already took the next key: finish the rotation, or rotate "
-                         f"those nodes back first")
-    unsure = [d.get("name") or d["node"] for d, s in status(store) if s == OFFERED]
+        raise RekeyError(f"{', '.join(taken)} already took the next key: finish the rotation")
+    unsure = _in_state(store, OFFERED)
     if unsure and not leave_behind:
         raise RekeyError(f"{', '.join(unsure)} may have taken the next key: its answer was never seen. Run send for it "
-                         f"again, or abort with --leave-behind (it then needs a key over USB if it did take it)")
-    (store.root / NEXT).unlink()
+                         f"again, or abort with --leave-behind (the next key is kept in the store's folder)")
+    kept = None
+    if _states(store):                  # a node took the offer, and the proof followed
+        kept = store.root / f"key.aborted-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}.seed"
+        os.replace(store.root / NEXT, kept)
+        os.chmod(kept, 0o600)
+    else:
+        (store.root / NEXT).unlink()
     (store.root / STATE).unlink(missing_ok=True)
+    return kept
 
 def _road(text):
     if text in ("mqtt", "mesh") or (text.startswith("relay:") and text[6:].strip()):
@@ -250,7 +266,7 @@ def main(argv=None):
             return 0
         if args.action == "send":
             if args.all:
-                devices = [d for d, s in status(store) if s != CANNOT and not firmware.device_mesh_only(d)]
+                devices = [d for d, s in status(store) if s != CANNOT and not why_not(d) and not firmware.device_mesh_only(d)]
                 via, relay = "mqtt", None
             else:
                 d = store.device(args.device or "")
@@ -275,7 +291,7 @@ def main(argv=None):
             print(f"the key in use is now {public}")
             print(f"the replaced key is kept at {kept}")
             if left:
-                print("still on the replaced key: " + ", ".join(name(d) for d in left))
+                print("not proved on the new key (the replaced key is kept for them): " + ", ".join(name(d) for d in left))
             if store.book_on():
                 try:
                     said = actions.book_sync(store)["state"]
@@ -285,8 +301,10 @@ def main(argv=None):
                     print("your node book is written under the new key on the next sync (the server was not reached)")
             print("register it with the command server if you use the old scheme too: mccontrol register")
             return 0
-        abort(store, leave_behind=args.leave_behind)
-        print("the next key is forgotten; nothing was changed on any node")
+        kept = abort(store, leave_behind=args.leave_behind)
+        print("the rotation is aborted; the key in use is still your key")
+        if kept:
+            print(f"a node may have taken the next key, so it is kept at {kept}")
         return 0
     except (RekeyError, _store.StoreError, envelope.EnvelopeError, transport.BrokerError, mesh.MeshError) as exc:
         print(f"mccontrol: {exc}", file=sys.stderr)

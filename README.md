@@ -537,4 +537,4 @@ python -m mccontrol.rekey finish                             # the next key beco
 Per node it sends `rekey <new public key>` signed with the key in use, then `ver` signed with the
 next key. The node takes the next key only when that second command arrives, so a lost or mistyped
 key changes nothing: the node holds the next key for 60 minutes, or until it restarts, and then
-forgets it. A node that did not answer may be on either key; run `send` for it again. A node on lou-19 or older takes a new key on its USB console only. `abort` forgets the next key, and refuses while a node has taken it or may have.
+forgets it. A node that did not answer may be on either key; run `send` for it again. A node on lou-19 or older takes a new key on its USB console only. `abort` forgets the next key, and refuses while a node has taken it or may have; with `--leave-behind` the key is kept beside the store's, as `key.aborted-….seed`.

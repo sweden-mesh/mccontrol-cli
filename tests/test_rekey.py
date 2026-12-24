@@ -92,16 +92,39 @@ def test_abort_is_refused_while_a_node_may_have_taken_the_next_key(store):
     with pytest.raises(rekey.RekeyError, match="solar may have taken"):
         rekey.abort(store)
     assert (store.root / rekey.NEXT).exists(), "the key is still there"
-    rekey.abort(store, leave_behind=True)
+    seed = (store.root / rekey.NEXT).read_text()
+    kept = rekey.abort(store, leave_behind=True)
     assert not rekey.started(store)
+    assert kept.read_text() == seed and stat.S_IMODE(kept.stat().st_mode) == 0o600, "never deleted: a node may obey only it"
+
+
+@pytest.mark.parametrize("hide", ["removed", "unread"])
+def test_a_node_on_the_next_key_counts_also_when_the_device_list_does_not_show_it(store, hide):
+    """Taken out of the list, or its kept version lost: the node is still on the next key."""
+    rekey.start(store)
+    rekey.rotate(store, store.device("solar"), send=scripted({})[0])
+    if hide == "removed":
+        store.remove_device(B[:8])
+    else:
+        store.update_device(B[:8], ver=None)
+        assert dict((d["name"], s) for d, s in rekey.status(store))["solar"] == rekey.NEW
+    with pytest.raises(rekey.RekeyError, match="already took"):
+        rekey.abort(store)
+
+
+def test_a_node_on_the_next_key_that_is_silent_once_is_still_on_it(store):
+    rekey.start(store)
+    rekey.rotate(store, store.device("solar"), send=scripted({})[0])
+    state, lines = rekey.rotate(store, store.device("solar"), send=scripted({(True, "ver", "solar"): False})[0])
+    assert state == rekey.NEW and "still on it" in lines[-1]
 
 
 def test_an_offer_the_node_refuses_changes_nothing(store):
     rekey.start(store)
     send, sent = scripted({(False, "rekey", "relay"): False})
     state, lines = rekey.rotate(store, store.device("relay"), send=send)
-    assert state == rekey.OLD and len(sent) == 1 and "the key in use still works" in lines[-1]
-    rekey.abort(store)                              # nothing was proved with the next key: no node can be on it
+    assert state == rekey.OLD and len(sent) == 1 and "nothing was changed" in lines[-1]
+    assert rekey.abort(store) is None               # no proof was sent: no node can be on the next key
 
 
 def test_a_node_already_on_the_next_key_is_only_confirmed(store):

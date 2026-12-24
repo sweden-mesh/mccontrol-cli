@@ -50,7 +50,7 @@ Replacing the key
     python -m mccontrol.rekey finish    the next key becomes yours
   A node that did not answer may be on either key; run send for it
   again. "abort" forgets the next key, and refuses while a node has
-  taken it or may have. The web app does the same round: Setup, Key, "Replace the
+  taken it or may have; with --leave-behind it is kept in a file. The web app does the same round: Setup, Key, "Replace the
   key on your nodes". A backup file moves the key between the two.
   A node on lou-19 or older, and a key you no longer hold, need the new
   key on the USB console.
