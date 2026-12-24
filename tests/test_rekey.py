@@ -4,7 +4,7 @@ import stat
 
 import pytest
 
-from mccontrol import envelope, rekey, store as st
+from mccontrol import actions, envelope, rekey, store as st
 
 A = "A1" * 32
 B = "B2" * 32
@@ -130,10 +130,31 @@ def test_finish_counts_nodes_that_are_out_of_the_list(store):
 def test_an_unsure_node_whose_version_was_lost_can_still_be_tried(store):
     rekey.start(store)
     rekey.rotate(store, store.device("solar"), send=scripted({(True, "ver", "solar"): False})[0])
-    store.update_device(B[:8], ver=None)
+    store.update_device(B[:8], ver="?", region="JKG")
     with pytest.raises(rekey.RekeyError, match="not proved on the next key: .*solar"):
         rekey.finish(store)
-    assert rekey.rotate(store, store.device("solar"), send=scripted({})[0])[0] == rekey.NEW
+    seen, send = [], scripted({})[0]
+    def look(st, signer, command, device, **kw):
+        seen.append(actions.scheme(device))
+        return send(st, signer, command, device, **kw)
+    assert rekey.rotate(store, store.device("solar"), send=look)[0] == rekey.NEW
+    assert set(seen) == {"mcc3"}, "a node that was offered the key is never spoken to as a lou-19"
+
+
+def test_send_all_goes_on_after_a_node_that_cannot_be_sent_to(store, monkeypatch, capsys):
+    monkeypatch.setenv("MCCONTROL_HOME", str(store.root))
+    rekey.start(store)
+    tried = []
+    def rotate(_store, d, **_kw):
+        tried.append(d["node"])
+        if len(tried) == 1:
+            raise rekey.RekeyError("no")
+        return rekey.NEW, ["ok"]
+    monkeypatch.setattr(rekey, "rotate", rotate)
+    monkeypatch.setattr(rekey.firmware, "device_mesh_only", lambda _d: False)
+    ready = [d for d, s in rekey.status(store) if s == rekey.OLD]
+    assert len(ready) > 1 and rekey.main(["send", "--all"]) == 1
+    assert len(tried) == len(ready) and ": no" in capsys.readouterr().out
 
 
 def test_a_node_on_the_next_key_that_is_silent_once_is_still_on_it(store):

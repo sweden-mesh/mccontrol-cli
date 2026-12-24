@@ -153,6 +153,8 @@ def rotate(store, device, via="mqtt", relay=None, route="direct", path=None, wai
     why = why_not(device)
     if why and (state == OLD or not envelope.node_key(device.get("key") or "")):   # offered before: it has rekey
         raise RekeyError(f"{device.get('name') or device['node']}: {why}")
+    if why:
+        device = dict(device, ver=None, region=None)    # its version is not known: the new road, never lou-19's
     new = next_store(store)
     name = device.get("name") or device["node"]
     lines = []
@@ -285,7 +287,12 @@ def main(argv=None):
             bad = 0
             with plane.run():           # one connection for every node
                 for d in devices:
-                    state, lines = rotate(store, d, via=via, relay=relay, route=args.route, path=args.path)
+                    try:
+                        state, lines = rotate(store, d, via=via, relay=relay, route=args.route, path=args.path)
+                    except (RekeyError, envelope.EnvelopeError) as exc:
+                        if not args.all:
+                            raise
+                        state, lines = None, [f"{name(d)}: {exc}"]     # one node's fault does not stop the others
                     print("\n".join(lines))
                     bad += state != NEW
             return 1 if bad else 0
