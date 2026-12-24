@@ -149,13 +149,13 @@ def rotate(store, device, via="mqtt", relay=None, route="direct", path=None, wai
     Returns `(state, lines)`. A node that already took the key is only confirmed again."""
     if not started(store):
         raise RekeyError("no key rotation is under way: python -m mccontrol.rekey start")
+    state = _states(store).get(device["node"], OLD)
     why = why_not(device)
-    if why:
+    if why and (state == OLD or not envelope.node_key(device.get("key") or "")):   # offered before: it has rekey
         raise RekeyError(f"{device.get('name') or device['node']}: {why}")
     new = next_store(store)
     name = device.get("name") or device["node"]
     lines = []
-    state = _states(store).get(device["node"], OLD)
     kw = dict(via=via, relay=relay, route=route, path=path, wait_secs=wait_secs)
     if state != NEW:
         ok, text = send(store, store, f"rekey {key_text(new.public_key())}", device, **kw)
@@ -180,14 +180,17 @@ def rotate(store, device, via="mqtt", relay=None, route="direct", path=None, wai
 
 def finish(store, leave_behind=False):
     """The next key becomes the store's key. The replaced seed is kept beside it. Returns
-    `(public, kept_path, left)`, `left` the nodes still on the replaced key."""
-    left = [d for d, s in status(store) if s != NEW]
-    waiting = [d for d in left if not why_not(d)]
+    `(public, kept_path, left)`, `left` the nodes not proved on the new key, also those no longer in the list."""
+    now = status(store)
+    listed = {d["node"] for d, _s in now}
+    unlisted = [{"node": n} for n, s in _states(store).items() if s == OFFERED and n not in listed]
+    left = [d for d, s in now if s != NEW] + unlisted
+    waiting = [d for d, s in now if s in (OLD, OFFERED)] + unlisted
     if waiting and not leave_behind:
         names = ", ".join(d.get("name") or d["node"] for d in waiting)
         raise RekeyError(f"not proved on the next key: {names}. Rotate them, or finish with --leave-behind "
                          f"(they then answer only the replaced key, kept in the store's folder)")
-    if not any(s == NEW for _d, s in status(store)) and not leave_behind:
+    if not _in_state(store, NEW) and not leave_behind:
         raise RekeyError("no node has taken the next key; nothing to finish (python -m mccontrol.rekey abort forgets it)")
     carried = actions.book_local(store)             # the node book, written under the new key's ID next
     old = store.book_state()
@@ -260,13 +263,13 @@ def main(argv=None):
             print("  python -m mccontrol.rekey status, then: python -m mccontrol.rekey finish")
             return 0
         if args.action == "status":
-            words = {OLD: "on the key in use", OFFERED: "on one of the two keys: run send again", NEW: "on the next key"}
+            words = {OLD: "not on the next key", OFFERED: "on one of the two keys: run send again", NEW: "on the next key"}
             for d, s in status(store):
                 print(f"{name(d)[:20]:20} {words.get(s) or 'cannot: ' + why_not(d)}")
             return 0
         if args.action == "send":
             if args.all:
-                devices = [d for d, s in status(store) if s != CANNOT and not why_not(d) and not firmware.device_mesh_only(d)]
+                devices = [d for d, s in status(store) if s != CANNOT and not firmware.device_mesh_only(d)]
                 via, relay = "mqtt", None
             else:
                 d = store.device(args.device or "")

@@ -112,6 +112,30 @@ def test_a_node_on_the_next_key_counts_also_when_the_device_list_does_not_show_i
         rekey.abort(store)
 
 
+def test_finish_counts_nodes_that_are_out_of_the_list(store):
+    """One proved, one unsure, both taken out of the list: finish names the unsure one, and is not a dead end."""
+    other = next(d for d in store.devices() if d["name"] != "solar" and not rekey.why_not(d))
+    rekey.start(store)
+    rekey.rotate(store, store.device("solar"), send=scripted({})[0])
+    rekey.rotate(store, other, send=scripted({(True, "ver", other["name"]): False})[0])
+    for d in store.devices():
+        store.remove_device(d["node"])
+    with pytest.raises(rekey.RekeyError, match=f"not proved on the next key: {other['node']}"):
+        rekey.finish(store)
+    rekey.rotate(store, other, send=scripted({})[0])
+    _public, _kept, left = rekey.finish(store)
+    assert left == []
+
+
+def test_an_unsure_node_whose_version_was_lost_can_still_be_tried(store):
+    rekey.start(store)
+    rekey.rotate(store, store.device("solar"), send=scripted({(True, "ver", "solar"): False})[0])
+    store.update_device(B[:8], ver=None)
+    with pytest.raises(rekey.RekeyError, match="not proved on the next key: .*solar"):
+        rekey.finish(store)
+    assert rekey.rotate(store, store.device("solar"), send=scripted({})[0])[0] == rekey.NEW
+
+
 def test_a_node_on_the_next_key_that_is_silent_once_is_still_on_it(store):
     rekey.start(store)
     rekey.rotate(store, store.device("solar"), send=scripted({})[0])
