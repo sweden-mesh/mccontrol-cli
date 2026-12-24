@@ -9,7 +9,7 @@ store holds both keys: `key.seed` (in use here) and `key.next.seed`.
     rotate(store, device, ...)      offer and confirm on one node: (state, lines)
     status(store)                   [(device, state)]: old | offered | new | cannot
     finish(store, leave_behind)     the next key becomes the store's key; the old one is kept beside it
-    abort(store)                    forget the next key, only while no node has taken it
+    abort(store, leave_behind)      forget the next key, only while no node has taken it or may have
 
 Run it as `python -m mccontrol.rekey start | send <device> | send --all | status | finish | abort`.
 It is its own program, beside `mccontrol`, because it works on the store's two keys directly.
@@ -153,17 +153,20 @@ def rotate(store, device, via="mqtt", relay=None, route="direct", path=None, wai
     if state != NEW:
         ok, text = send(store, store, f"rekey {key_text(new.public_key())}", device, **kw)
         lines.append(f"{name}: offered with the key in use: {text}")
-        if not ok:
-            return state, lines + [f"{name}: not offered; it keeps the key in use"]
-        _set_state(store, device["node"], OFFERED)
-        state = OFFERED
+        if ok:
+            _set_state(store, device["node"], OFFERED)
+            state = OFFERED
+        elif state != OFFERED:
+            return state, lines + [f"{name}: no yes to the next key; the key in use still works on it"]
+        # Offered before, and the answer to its proof was never seen: it may have taken the next key, and
+        # then it is silent to the key in use. Only the next key can tell.
     ok, text = send(store, new, CONFIRM_COMMAND, device, **kw)
     lines.append(f"{name}: confirmed with the next key: {text}")
     if ok:
         _set_state(store, device["node"], NEW)
         return NEW, lines + [f"{name}: on the next key"]
-    return state, lines + [f"{name}: no answer under the next key. It waits there 60 minutes, or until the node "
-                           f"restarts; run this again. The key in use still works on this node."]
+    return state, lines + [f"{name}: no answer under the next key, so it is on one of the two keys. Run this "
+                           f"again; until it answers, both keys are needed."]
 
 
 def finish(store, leave_behind=False):
@@ -193,13 +196,19 @@ def finish(store, leave_behind=False):
     return store.public_key(), kept, left
 
 
-def abort(store):
+def abort(store, leave_behind=False):
+    """Forget the next key. Refused while a node has taken it and, unless told to leave them behind, while one may
+    have: a node on a key that is forgotten can only be reached over USB."""
     if not started(store):
         raise RekeyError("no key rotation is under way")
     taken = [d.get("name") or d["node"] for d, s in status(store) if s == NEW]
     if taken:
         raise RekeyError(f"{', '.join(taken)} already took the next key: finish the rotation, or rotate "
                          f"those nodes back first")
+    unsure = [d.get("name") or d["node"] for d, s in status(store) if s == OFFERED]
+    if unsure and not leave_behind:
+        raise RekeyError(f"{', '.join(unsure)} may have taken the next key: its answer was never seen. Run send for it "
+                         f"again, or abort with --leave-behind (it then needs a key over USB if it did take it)")
     (store.root / NEXT).unlink()
     (store.root / STATE).unlink(missing_ok=True)
 
@@ -219,7 +228,8 @@ def main(argv=None):
     p.add_argument("--route", choices=("direct", "flood", "flood-wide"), default="direct", help="send, with a relay")
     p.add_argument("--path", metavar="HEX", help="send, with a relay and the direct route: the hops, or none")
     p.add_argument("--seed-file", help="start: take the next key from this file (a bare seed) instead of making one")
-    p.add_argument("--leave-behind", action="store_true", help="finish although some nodes are still on the key in use")
+    p.add_argument("--leave-behind", action="store_true", help="finish although some nodes are still on the key in use; "
+                   "abort although one may have taken the next key")
     args = p.parse_args(argv)
     store = _store.Store()
     name = lambda d: d.get("name") or d["node"]
@@ -234,7 +244,7 @@ def main(argv=None):
             print("  python -m mccontrol.rekey status, then: python -m mccontrol.rekey finish")
             return 0
         if args.action == "status":
-            words = {OLD: "on the key in use", OFFERED: "offered, not confirmed", NEW: "on the next key"}
+            words = {OLD: "on the key in use", OFFERED: "on one of the two keys: run send again", NEW: "on the next key"}
             for d, s in status(store):
                 print(f"{name(d)[:20]:20} {words.get(s) or 'cannot: ' + why_not(d)}")
             return 0
@@ -275,7 +285,7 @@ def main(argv=None):
                     print("your node book is written under the new key on the next sync (the server was not reached)")
             print("register it with the command server if you use the old scheme too: mccontrol register")
             return 0
-        abort(store)
+        abort(store, leave_behind=args.leave_behind)
         print("the next key is forgotten; nothing was changed on any node")
         return 0
     except (RekeyError, _store.StoreError, envelope.EnvelopeError, transport.BrokerError, mesh.MeshError) as exc:

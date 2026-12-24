@@ -68,17 +68,40 @@ def test_an_offer_that_is_not_confirmed_stays_offered_and_is_tried_again(store):
     rekey.start(store)
     send, sent = scripted({(True, "ver", "solar"): False})
     state, lines = rekey.rotate(store, store.device("solar"), via="relay", relay=store.device("relay"), send=send)
-    assert state == rekey.OFFERED and "still works" in lines[-1]
+    assert state == rekey.OFFERED and "on one of the two keys" in lines[-1]
     send, sent = scripted({})
     assert rekey.rotate(store, store.device("solar"), via="relay", relay=store.device("relay"), send=send)[0] == rekey.NEW
     assert [s[1].split()[0] for s in sent] == ["rekey", "ver"], "offered again: the node may have restarted"
+
+
+def test_a_node_that_took_the_next_key_unseen_is_found_by_the_next_try(store):
+    """The proof arrived and the node changed key, but its answer was lost. It is silent to the key in use from
+    then on, so an unanswered offer must not be the end of it."""
+    rekey.start(store)
+    rekey.rotate(store, store.device("solar"), send=scripted({(True, "ver", "solar"): False})[0])
+    send, sent = scripted({(False, "rekey", "solar"): False})
+    state, lines = rekey.rotate(store, store.device("solar"), send=send)
+    assert state == rekey.NEW and [(s[0], s[1].split()[0]) for s in sent] == [(False, "rekey"), (True, "ver")]
+
+
+def test_abort_is_refused_while_a_node_may_have_taken_the_next_key(store):
+    rekey.start(store)
+    rekey.rotate(store, store.device("solar"), send=scripted({(True, "ver", "solar"): False})[0])
+    # silent to both keys on the next try too: still not known
+    rekey.rotate(store, store.device("solar"), send=scripted({(False, "rekey", "solar"): False, (True, "ver", "solar"): False})[0])
+    with pytest.raises(rekey.RekeyError, match="solar may have taken"):
+        rekey.abort(store)
+    assert (store.root / rekey.NEXT).exists(), "the key is still there"
+    rekey.abort(store, leave_behind=True)
+    assert not rekey.started(store)
 
 
 def test_an_offer_the_node_refuses_changes_nothing(store):
     rekey.start(store)
     send, sent = scripted({(False, "rekey", "relay"): False})
     state, lines = rekey.rotate(store, store.device("relay"), send=send)
-    assert state == rekey.OLD and len(sent) == 1
+    assert state == rekey.OLD and len(sent) == 1 and "the key in use still works" in lines[-1]
+    rekey.abort(store)                              # nothing was proved with the next key: no node can be on it
 
 
 def test_a_node_already_on_the_next_key_is_only_confirmed(store):

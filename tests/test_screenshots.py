@@ -84,7 +84,7 @@ def test_the_command_line_pictures_show_a_key_rotation_and_a_send_through_the_re
     rekey = shots["cli-rekey-status"]
     assert rekey[0] == "$ python -m mccontrol.rekey status" and len(rekey) == 11
     states = {line[:20].strip(): line[21:] for line in rekey[1:]}
-    assert states["Old-Mill"] == "on the next key" and states["Ridge-East"] == "offered, not confirmed"
+    assert states["Old-Mill"] == "on the next key" and states["Ridge-East"] == "on one of the two keys: run send again"
     assert states["Quarry-Hill"] == "on the key in use" and states["Water-Tower"].startswith("cannot: its firmware has no rekey")
     relay = shots["cli-relay-send"]
     assert relay[0] == "$ mccontrol send allotments ver --via relay:quarry-hill"
