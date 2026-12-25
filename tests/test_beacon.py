@@ -1,5 +1,5 @@
-"""The Beacon client against shapes captured from beacon.meshat.se 2.0.3 on 2026-10-07
-(`tests/data/beacon-fake.json`): no network."""
+"""The Beacon client against answers in the shape of Beacon 2.0.3 (`tests/data/beacon-fake.json`,
+every node, id, position, time and reading in it is made up): no network."""
 import pathlib
 
 import pytest
