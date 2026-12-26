@@ -57,8 +57,17 @@ DEFAULT_CONFIG = {
 _BOOK_LOCK = threading.RLock()       # around each read, change and save of the book's state
 # A name's time in the book: a real one, or one of these. A name a node gave itself never wins over one
 # the owner gave; one the owner gave before there was a book has no time of its own.
+# A name the owner cleared is an empty one with the time of the clearing. The node's own name may stand in
+# for it on the screen: `book_at` then holds that time as `cleared`, and the book keeps the empty name.
 OWN_NAME_AT = 1
 UNDATED_NAME_AT = 1_000_000_000
+
+
+def stands_in(device):
+    """Whether a device shows the name the node gave itself, which gives way to any the owner gives."""
+    return bool(device.get("name")) and 0 < int((device.get("book_at") or {}).get("name") or 0) < UNDATED_NAME_AT
+
+
 BOOK_FIELDS = {"name": "name", "ver": "ver", "mesh_only": "meshOnly", "relay_choice": "relayChoice"}
 
 # Alt+1..9 on the main screen and `mccontrol alt <n>` on the command line: a command each,
@@ -401,16 +410,22 @@ class Store:
     def update_device(self, node, _from_book=None, _own_name=False, **changes):
         """Change a device's fields. A field the book carries is stamped now in `book_at` when its
         value changes; a merge from the book passes the book's stamps as `_from_book`.
-        `_own_name`: a new name is the one the node gave itself. It only fills an empty one, looked at
+        `_own_name`: a new name is the one the node gave itself. It only fills an empty one, when no other
+        device has it, looked at
         here and not by the caller, whose device may be from before an answer or a merge."""
         devices = self.devices()
         for entry in devices:
             if entry["node"] == node:
-                if _own_name and entry.get("name"):
+                if _own_name and (entry.get("name") or any(
+                        d["name"].lower() == str(changes.get("name") or "").lower() for d in devices if d is not entry)):
                     changes.pop("name", None)
                 changed = [f for f in BOOK_FIELDS if f in changes and changes[f] != entry.get(f)]
+                if changes.get("name") and "name" not in changed and stands_in(entry) and _from_book is None:
+                    changed.append("name")              # the owner gives it the name it gave itself: now the owner's
                 if changed or _from_book is not None:
                     at = dict(entry.get("book_at") or {})
+                    if _own_name and "name" in changed and int(at.get("name") or 0) >= UNDATED_NAME_AT:
+                        at["cleared"] = at.pop("name")
                     if _from_book is None:
                         at.update({f: int(at.get(f) or 0) + OWN_NAME_AT if f == "name" and _own_name
                                    else self._book_stamp(entry.get("key"), f, at.get(f)) for f in changed})

@@ -1547,10 +1547,12 @@ def _device_fields(d, keys):
     f = {}
     for field, name in _store.BOOK_FIELDS.items():
         value = d.get(field)
-        if field == "name" and not value or field in ("ver", "mesh_only") and value is None \
+        if field == "name" and not value and not at.get(field) or field in ("ver", "mesh_only") and value is None \
                 or field == "relay_choice" and field not in d:
             continue
         f[name] = [value, int(at.get(field) or 0) or (_store.UNDATED_NAME_AT if field == "name" else 0)]
+    if at.get("cleared") and f.get("name", ["", 0])[1] < _store.UNDATED_NAME_AT:
+        f["name"] = ["", int(at["cleared"])]    # the node's own name stands in here only
     if d.get("relay_hears"):
         f["relayHears"] = dict(d["relay_hears"])
     paths = {}
@@ -1597,6 +1599,16 @@ def _wins(remote, local_value, local_t):
     return (remote[1], book.canonical(remote[0])) > (local_t, book.canonical(local_value))
 
 
+def _make_room(store, node, got):
+    """The owner's name for `node` in the book is free here: another node that shows it only because it
+    says so itself gives way."""
+    if not book._stamped(got) or not isinstance(got[0], str) or not got[0] or got[1] < _store.UNDATED_NAME_AT:
+        return
+    for x in store.devices():
+        if x["node"] != node and _store.stands_in(x) and x["name"].lower() == got[0].lower():
+            store.update_device(x["node"], name="", _from_book={"name": int(x["book_at"].get("cleared") or 0)})
+
+
 def book_take(store, merged):
     """The merged book into the store: a listed node you do not have is added (named when the
     name is free); a newer field replaces yours; a node removed in the book is forgotten here."""
@@ -1611,6 +1623,8 @@ def book_take(store, merged):
             if d is not None:
                 store.remove_device(d["node"], _from_book=True)
             continue
+        _make_room(store, node, f.get("name"))
+        devices = store.devices()
         if d is None:
             name = f.get("name", ["", 0])[0] if book._stamped(f.get("name")) else ""
             name = name if isinstance(name, str) and not any(
@@ -1624,7 +1638,9 @@ def book_take(store, merged):
             if not book._stamped(got) or not _wins(got, d.get(field), int(at.get(field) or 0)):
                 continue
             value = got[0]
-            if field == "name" and (not isinstance(value, str) or any(
+            if field == "name" and value == "" and _store.stands_in(d):
+                continue                    # cleared elsewhere: the node's own name may stay on the screen
+            if field == "name" and (not isinstance(value, str) or value and any(
                     x["name"].lower() == value.lower() and x["node"] != d["node"] for x in store.devices())):
                 continue
             if field == "ver" and not isinstance(value, str) or field == "mesh_only" and value not in (True, False, None):

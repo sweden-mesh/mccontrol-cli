@@ -1152,6 +1152,26 @@ def _book_vectors(seed, other_seed):
             case("M2 a removal holds against later evidence (the node is heard again)", removal, evidence, held),
             case("M3 then the owner adds it back", held, readd, back),
         ],
+        "_names": "a node's name: what a tool has (`here`) and the server's list (`book`), each [name, time] or null, "
+                  "and the name the node gives itself (`own`). After a sync, the node's own name and one more sync the "
+                  "tool shows `shown` and the list holds `kept`. A time under 1000000000 is a name the node gave "
+                  "itself; an empty name with a later time is one the owner cleared, and it stays in the list.",
+        "names": [dict(zip(("name", "here", "book", "own", "shown", "kept"), row)) for row in (
+            ("N1 cleared here, the list has the old name", ["", 1796000000], ["Meadow", 1795000000], "Node",
+             "Node", ["", 1796000000]),
+            ("N2 cleared in another tool", ["Meadow", 1795000000], ["", 1796000000], "Node", "Node", ["", 1796000000]),
+            ("N3 cleared in another tool, the node's own name stands here", ["Node", 1], ["", 1796000000], "Node",
+             "Node", ["", 1796000000]),
+            ("N4 cleared here, named later in another tool", ["", 1795000000], ["Hill", 1796000000], "Node",
+             "Hill", ["Hill", 1796000000]),
+            ("N5 cleared in the list, new here", None, ["", 1796000000], "Node", "Node", ["", 1796000000]),
+            ("N6 named in the list, new here", None, ["Meadow", 1795000000], "Node", "Meadow", ["Meadow", 1795000000]),
+            ("N7 no name anywhere", None, None, "Node", "Node", ["Node", 1]),
+            ("N8 a name from before the list had times", None, ["Meadow", 0], "Node", "Meadow",
+             ["Meadow", 1000000000]),
+            ("N9 a name from before the list had times, cleared in another tool", ["Meadow", 0], ["", 1796000000], "Node",
+             "Node", ["", 1796000000]),
+        )],
         "refusals": [
             refused("altered byte (inside the seal)", mcc3.b64(_flip(raw, 40)), "tag"),
             refused("wrong ID in the AAD (another owner's topic)", payload, "tag", book_id=other_id),

@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from mccontrol import actions, apiclient, book, cli, envelope, mcc3, plane, store as _store, transport
+from mccontrol import actions, apiclient, book, cli, envelope, mcc3, plane, store as _store, transport, webexport
 from test_plane import NODE, OWNER_SEED, STRANGER, alive
 
 T0 = 2000000000                       # after any stamp the clock gives these tests
@@ -572,9 +572,120 @@ def test_a_name_the_owner_cleared_gives_way_to_the_nodes_own(tmp_path, broker):
     a.add_device("Mast", NODE, "", key=NODE)
     actions.book_sync(a, now=T0 + 10)
     cleared = a.update_device(NODE[:8], name="")["book_at"]["name"]
-    assert a.update_device(NODE[:8], name="Own", _own_name=True)["book_at"]["name"] == cleared + 1
+    assert a.update_device(NODE[:8], name="Own", _own_name=True)["book_at"] == {"name": 1, "cleared": cleared}
     actions.book_sync(a, now=T0 + 100)
-    assert a.device(NODE[:8])["name"] == "Own" and _served(broker)[0] == "Own"
+    assert a.device(NODE[:8])["name"] == "Own" and _served(broker) == ["", cleared]
+    named = a.update_device(NODE[:8], name="Hill")["book_at"]["name"]     # a new one is later than the clearing
+    assert named > cleared
+    actions.book_sync(a, now=T0 + 200)
+    assert _served(broker) == ["Hill", named]
+
+
+@pytest.mark.parametrize("case", webexport.mcc3_vectors()["book"]["names"], ids=lambda c: c["name"][:2])
+def test_the_name_cases_every_tool_shares(tmp_path, broker, case):
+    a = make(tmp_path, "a")
+    if case["here"]:
+        a.add_device("", NODE, "", key=NODE)
+        a.update_device(NODE[:8], name=case["here"][0], _from_book={"name": case["here"][1]})
+    if case["book"]:
+        _put(broker, *case["book"])
+    actions.book_sync(a, now=T0 + 10)
+    if a.device(NODE[:8]) is None:
+        a.add_device("", NODE, "", key=NODE)
+    a.update_device(NODE[:8], name=case["own"], _own_name=True)
+    actions.book_sync(a, now=T0 + 100)
+    assert (a.device(NODE[:8])["name"], _served(broker)) == (case["shown"], case["kept"])
+    assert actions.book_sync(a, now=T0 + 200)["state"] == "unchanged"
+
+
+@pytest.mark.parametrize("cleared", [True, False])
+@pytest.mark.parametrize("known", [True, False])
+def test_the_owners_name_is_not_held_up_by_another_nodes_own(tmp_path, broker, cleared, known):
+    a, b = make(tmp_path, "a"), make(tmp_path, "b")
+    a.add_device("Mast" if cleared else "", NODE, "", key=NODE)
+    if cleared:
+        a.update_device(NODE[:8], name="")
+    a.update_device(NODE[:8], name="Same", _own_name=True)
+    if known:
+        a.add_device("Hill", STRANGER, "", key=STRANGER)
+        actions.book_sync(a, now=T0 + 10)
+        actions.book_sync(b, now=T0 + 20)
+        b.update_device(NODE[:8], name="")
+        b.update_device(STRANGER[:8], name="same")
+    else:
+        b.add_device("same", STRANGER, "", key=STRANGER)
+    actions.book_sync(b, now=T0 + 100)
+    actions.book_sync(a, now=T0 + 200)
+    assert a.device(STRANGER[:8])["name"] == "same" and a.device(NODE[:8])["name"] == ""
+    assert not 0 < a.device(NODE[:8])["book_at"]["name"] < _store.UNDATED_NAME_AT
+    actions.book_sync(a, now=T0 + 300)
+    assert actions.book_sync(a, now=T0 + 400)["state"] == "unchanged"
+
+
+def test_a_nodes_own_name_that_another_has_is_not_filled_in(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.add_device("Same", STRANGER, "", key=STRANGER)
+    a.add_device("", NODE, "", key=NODE)
+    d = a.update_device(NODE[:8], name="same", ver="v1", _own_name=True)
+    assert (d["name"], d["ver"]) == ("", "v1")
+
+
+def test_a_nodes_own_name_does_not_move_another_nodes_aside(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.add_device("Same", STRANGER, "", key=STRANGER, own_name=True)
+    _put(broker, "Same", 1)
+    actions.book_sync(a, now=T0 + 10)
+    assert a.device(STRANGER[:8])["name"] == "Same" and a.device(NODE[:8])["name"] == ""
+
+
+def test_the_owners_name_saved_again_keeps_its_time(tmp_path, broker, monkeypatch):
+    a = make(tmp_path, "a")
+    at = a.add_device("Mast", NODE, "", key=NODE)["book_at"]
+    monkeypatch.setattr(_store, "_epoch", lambda: T0)
+    assert a.update_device(NODE[:8], name="Mast")["book_at"] == at
+
+
+def test_an_owners_name_without_a_date_is_not_moved_aside(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.add_device("Hill", STRANGER, "", key=STRANGER)
+    _undate(a)
+    _put(broker, "Hill", T0)
+    actions.book_sync(a, now=T0 + 10)
+    assert a.device(STRANGER[:8])["name"] == "Hill" and a.device(NODE[:8])["name"] == ""
+
+
+def test_the_nodes_own_name_typed_by_the_owner_is_the_owners(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    a.update_device(NODE[:8], name="")
+    a.update_device(NODE[:8], name="Own", _own_name=True)
+    assert a.update_device(NODE[:8], name="Own", _own_name=True)["book_at"]["name"] == 1     # says it again
+    assert a.update_device(NODE[:8], name="Own")["book_at"]["name"] > _store.UNDATED_NAME_AT
+    actions.book_sync(a, now=T0 + 10)
+    assert _served(broker)[0] == "Own"
+
+
+def test_two_nodes_cleared_elsewhere_both_lose_their_names(tmp_path, broker):
+    a, b = make(tmp_path, "a"), make(tmp_path, "b")
+    a.add_device("Mast", NODE, "", key=NODE)
+    a.add_device("Hill", STRANGER, "", key=STRANGER)
+    actions.book_sync(a, now=T0 + 10)
+    actions.book_sync(b, now=T0 + 20)
+    assert {d["name"] for d in b.devices()} == {"Mast", "Hill"}
+    for d in a.devices():
+        a.update_device(d["node"], name="")
+    actions.book_sync(a, now=T0 + 100)
+    actions.book_sync(b, now=T0 + 200)
+    assert [d["name"] for d in b.devices()] == ["", ""]
+
+
+@pytest.mark.parametrize("value", [None, 0, False, []])
+def test_what_is_no_text_is_no_clearing(tmp_path, broker, value):
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    _put(broker, value, T0)
+    actions.book_sync(a, now=T0 + 10)
+    assert a.device(NODE[:8])["name"] == "Mast"
 
 
 def test_the_nodes_own_name_never_replaces_one_that_came_while_it_was_asked(tmp_path, broker):
