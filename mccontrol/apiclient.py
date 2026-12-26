@@ -26,6 +26,11 @@ def _q(ref):
     return urllib.parse.quote(str(ref), safe="")
 
 
+def edited(device, **fields):
+    """The fields an edit form changed: the rest of what it showed may be older than the store by now."""
+    return {k: v.strip() for k, v in fields.items() if v.strip() != (device.get(k) or "").strip()}
+
+
 class Client:
     def __init__(self, base_url, timeout=30.0):
         self.base_url = base_url.rstrip("/")
@@ -91,8 +96,9 @@ class Client:
     def add_device(self, node, region, name="", notes="", key=None):
         return self.call("POST", "/devices", body={"node": node, "region": region, "name": name, "notes": notes, "key": key})
 
-    def adopt(self, node, region, key=None, name=""):
-        return self.call("POST", "/devices/adopt", body={"node": node, "region": region, "key": key, "name": name})
+    def adopt(self, node, region, key=None, name="", own_name=False):
+        return self.call("POST", "/devices/adopt", body={"node": node, "region": region, "key": key, "name": name,
+                                                            "own_name": own_name})
 
     def device(self, ref):
         return self.call("GET", f"/devices/{_q(ref)}")

@@ -1064,10 +1064,10 @@ def refresh_names(store, devices, wait_secs=None, progress=None, script=None):
                 versioned += 1
             elif not d.get("name") and value:
                 changes["name"] = value[:40]
-                named += 1
             lines.append(f"{label[:12]:12} {command}: {value[:40]}")
         if changes:
-            store.update_device(d["node"], **changes)
+            kept = store.update_device(d["node"], _own_name=True, **changes)
+            named += "name" in changes and kept["name"] == changes["name"]
     return named, versioned, lines
 
 
@@ -1157,17 +1157,18 @@ def discover(store, region, wait_secs=None, progress=None, script=None):
     return found
 
 
-def adopt(store, entry, name=""):
+def adopt(store, entry, name="", own_name=False):
     """Remember a discovered node; unnamed until you name it, since the old plane carries no
     name (a name-plus-number is used if the name is taken). A node found by its alive has a
-    whole key and no region: mcc3 needs none."""
+    whole key and no region: mcc3 needs none. `own_name`: the name is the
+    one the node gave itself, so it does not win over one you gave it in another tool."""
     name = (name or "").strip()
     base, n = name, 2
     while name and any(d["name"].lower() == name.lower() for d in store.devices()):
         name = f"{base}-{n}"
         n += 1
     added = store.add_device(name, entry["node"], entry.get("region") or "", "found by discovery",
-                             key=entry.get("key"))
+                             key=entry.get("key"), own_name=own_name)
     if entry.get("alive"):
         added = store.update_device(added["node"], alive=entry["alive"])
     return added
@@ -1266,7 +1267,7 @@ def discover_alive(store, wait_secs=None, progress=None, add=False, client_facto
                  "version": (fields or {}).get("version", ""), "state": rec["state"],
                  "known_as": None if d is None else (d.get("name") or d["node"]), "added": False, "alive": rec}
         if add and d is None and store.device(entry["node"]) is None and entry["node"] not in removed:
-            adopt(store, {"node": key, "key": key, "region": "", "alive": rec}, entry["name"])
+            adopt(store, {"node": key, "key": key, "region": "", "alive": rec}, entry["name"], own_name=True)
             entry["added"] = True
         found.append(entry)
     found += _announced(store, seed, cache, entries, announced, add, observer_name)
@@ -1504,7 +1505,7 @@ def _announced(store, seed, cache, entries, announced, add, observer_name):
             else:
                 rec = d["heard"]        # stale: the store holds an older one than we have
         elif add and node not in hidden and store.device(node) is None:
-            adopt(store, {"node": key, "key": key, "region": ""}, entry["name"])
+            adopt(store, {"node": key, "key": key, "region": ""}, entry["name"], own_name=True)
             store.update_device(node, heard=rec, catchers=rows, mesh_only=True,
                                 **({"ver": entry["version"]} if entry["version"] else {}))
             added = True
@@ -1549,7 +1550,7 @@ def _device_fields(d, keys):
         if field == "name" and not value or field in ("ver", "mesh_only") and value is None \
                 or field == "relay_choice" and field not in d:
             continue
-        f[name] = [value, int(at.get(field) or 0)]
+        f[name] = [value, int(at.get(field) or 0) or (_store.UNDATED_NAME_AT if field == "name" else 0)]
     if d.get("relay_hears"):
         f["relayHears"] = dict(d["relay_hears"])
     paths = {}
@@ -1566,12 +1567,23 @@ def _device_fields(d, keys):
     return f
 
 
+def _date_names(doc):
+    """`doc` with a time on the owner's names that have none, so that they win over a name a node
+    gave itself (`_store.OWN_NAME_AT` and just after) and yield to every name given since."""
+    nodes = dict(doc["nodes"])
+    for key, e in nodes.items():
+        got = (e.get("f") or {}).get("name")
+        if book._stamped(got) and got[1] == 0 and isinstance(got[0], str) and got[0]:
+            nodes[key] = {**e, "f": {**e["f"], "name": [got[0], _store.UNDATED_NAME_AT]}}
+    return {**doc, "nodes": nodes}
+
+
 def book_local(store):
     """The book as this store has it: the last merge, with the owner's adds and removals since,
     and each device's fields over it (the newer stamp wins, as in any merge)."""
     devices = store.devices()
     keys = _relay_keys(devices)
-    kept = store.book_state()["doc"]
+    kept = _date_names(store.book_state()["doc"])
     local = book.empty()
     for d in devices:
         key = (d.get("key") or "").upper()
@@ -1672,7 +1684,7 @@ def book_sync(store, now=None, client_factory=None, notice=True):
         got = plane.read_book(config, seed, client_factory=client_factory, store=store)
         remote_counter, remote = got if got else (None, None)
         seen = store.book_state()["changes"]
-        merged = book.merge(book_local(store), remote) if remote else book_local(store)
+        merged = book.merge(book_local(store), _date_names(remote)) if remote else book_local(store)
         book_take(store, merged)
         state = store.book_state()
         last_counter, last_write = max(state["last_counter"], remote_counter or 0), state["last_write"]

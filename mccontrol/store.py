@@ -55,6 +55,10 @@ DEFAULT_CONFIG = {
 # A device's fields that travel in the book, by the book's name for them; each change is stamped
 # in the device's `book_at` (Unix seconds), so the newest evidence wins a merge.
 _BOOK_LOCK = threading.RLock()       # around each read, change and save of the book's state
+# A name's time in the book: a real one, or one of these. A name a node gave itself never wins over one
+# the owner gave; one the owner gave before there was a book has no time of its own.
+OWN_NAME_AT = 1
+UNDATED_NAME_AT = 1_000_000_000
 BOOK_FIELDS = {"name": "name", "ver": "ver", "mesh_only": "meshOnly", "relay_choice": "relayChoice"}
 
 # Alt+1..9 on the main screen and `mccontrol alt <n>` on the command line: a command each,
@@ -361,7 +365,7 @@ class Store:
                   or d["node"].upper().startswith(ref.upper())]
         return prefix[0] if len(prefix) == 1 else None
 
-    def add_device(self, name, node, region, notes="", key=None, _from_book=None):
+    def add_device(self, name, node, region, notes="", key=None, _from_book=None, own_name=False):
         try:
             key = envelope.node_key(key) if key else envelope.node_key(node)   # a whole key given as the node is kept
             node = envelope.node_id(node)
@@ -384,6 +388,7 @@ class Store:
                  "last_sent": None, "last_result": None, "key": key}
         if name:
             entry["book_at"] = {"name": _from_book["name"] if "name" in (_from_book or {})
+                                else OWN_NAME_AT if own_name
                                 else self._book_stamp(key, "name")}
         devices.append(entry)
         if self.has_key() and node in self.hidden():
@@ -393,17 +398,22 @@ class Store:
         self._write_json(self.root / "devices.json", devices)
         return entry
 
-    def update_device(self, node, _from_book=None, **changes):
+    def update_device(self, node, _from_book=None, _own_name=False, **changes):
         """Change a device's fields. A field the book carries is stamped now in `book_at` when its
-        value changes; a merge from the book passes the book's stamps as `_from_book`."""
+        value changes; a merge from the book passes the book's stamps as `_from_book`.
+        `_own_name`: a new name is the one the node gave itself. It only fills an empty one, looked at
+        here and not by the caller, whose device may be from before an answer or a merge."""
         devices = self.devices()
         for entry in devices:
             if entry["node"] == node:
+                if _own_name and entry.get("name"):
+                    changes.pop("name", None)
                 changed = [f for f in BOOK_FIELDS if f in changes and changes[f] != entry.get(f)]
                 if changed or _from_book is not None:
                     at = dict(entry.get("book_at") or {})
                     if _from_book is None:
-                        at.update({f: self._book_stamp(entry.get("key"), f, at.get(f)) for f in changed})
+                        at.update({f: int(at.get(f) or 0) + OWN_NAME_AT if f == "name" and _own_name
+                                   else self._book_stamp(entry.get("key"), f, at.get(f)) for f in changed})
                     at.update(_from_book or {})
                     changes["book_at"] = at
                 if (changed or {"relay_paths", "relay_hears"} & set(changes)) and _from_book is None \

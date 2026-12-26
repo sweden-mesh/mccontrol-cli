@@ -3,7 +3,7 @@ request to the API through the client. Nothing here signs, sends or reads a file
 
 import curses
 
-from mccontrol.apiclient import ApiError
+from mccontrol.apiclient import ApiError, edited
 
 from . import fmt
 from .panels import OptList, confirm, form, show
@@ -300,7 +300,8 @@ class App:
             {"label": "Notes", "value": d.get("notes") or "", "width": 44}],
             head=[f"Node . . . . . . . . . . . :  {d['node']}", f"Added  . . . . . . . . . . :  {d.get('added') or '?'}"],
             context="edit")
-        if key in ENTER and self.call(self.c.edit_device, d["node"], name=values[0], region=values[1], notes=values[2]):
+        if key in ENTER and self.call(self.c.edit_device, d["node"],
+                                      **edited(d, name=values[0], region=values[1].upper(), notes=values[2])):
             self.t.message = "Saved."
 
     def forget(self, d):
@@ -635,7 +636,8 @@ class App:
                     if values is None:
                         continue
                     name = values[0].strip()
-                entry = self.call(self.c.adopt, e["node"], e["region"], key=e.get("key"), name=name)
+                entry = self.call(self.c.adopt, e["node"], e["region"], key=e.get("key"), name=name,
+                                  own_name=bool(e.get("name")))
                 if entry:
                     e["known_as"] = entry.get("name") or entry["node"]
                     added += 1

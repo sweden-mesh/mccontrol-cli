@@ -460,7 +460,7 @@ def start_discover(ctx, _p, _q, body):
                      "outcome": e["outcome"], "name": e.get("name") or "", "added": False,
                      "broker": e.get("broker") or store.broker_for(e["region"])}
                 if add and e["known_as"] is None and store.device(e["node"]) is None:
-                    actions.adopt(store, e, e["name"])
+                    actions.adopt(store, e, e["name"], own_name=True)
                     e["added"] = True
                 found.append(e)
                 job.land({"node": e["node"], "name": e["name"] or e["known_as"] or e["node"],

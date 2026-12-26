@@ -110,6 +110,7 @@ def test_discovery_opens_only_our_alive_and_shows_the_node_wherever_it_is(store,
         (NODE, "SE-JKG-MAST", "lou-20", "online", True)]
     d = store.device(NODE[:8])
     assert d["region"] == "" and d["key"] == NODE and d["name"] == "SE-JKG-MAST"
+    assert d["book_at"] == {"name": 1}                          # its own name
     assert d["alive"]["region"] == "se-jkp" and d["alive"]["old_scheme"] is True       # a fact of the node
     assert actions.scheme(d) == "mcc3"
     # read only: subscribed to the alive filter and the shared node store, published nothing; a throwaway

@@ -144,6 +144,10 @@ def test_every_route_answers_as_its_schema_says(api, monkeypatch):
     assert call(url, "POST", "/devices", {"name": "MAST", "node": "C0FFEE42", "region": "jkg"})[1]["region"] == "JKG"
     assert call(url, "POST", "/devices", {"name": "again", "node": "C0FFEE42", "region": "JKG"})[0] == 409
     assert call(url, "POST", "/devices/adopt", {"node": "B1C2D3E4", "region": "JKG", "name": "Meadow"})[1]["name"] == "Meadow-2"
+    assert _store.device("B1C2D3E4")["book_at"]["name"] > 1790000000             # typed: the owner's
+    assert call(url, "POST", "/devices/adopt", {"node": "B1C2D3E5", "region": "JKG", "name": "Own", "own_name": True})[0] == 201
+    assert _store.device("B1C2D3E5")["book_at"] == {"name": 1}
+    assert call(url, "DELETE", "/devices/B1C2D3E5")[0] < 300
     assert call(url, "GET", "/devices/gise")[0] == 404                          # ambiguous now
     assert call(url, "GET", "/devices/meadow")[1]["node"] == "A1B2C3D4"
     assert call(url, "PATCH", "/devices/MAST", {"notes": "bench", "region": "got"})[1]["region"] == "GOT"
@@ -414,6 +418,7 @@ def test_discovery_finds_names_and_adopts_with_add(api):
     assert {"A1B2C3D4", "B1C2D3E4"} <= set(job["progress"]["heard"])     # who answered, during the wait
     assert found["B1C2D3E4"]["added"] and found["B1C2D3E4"]["name"] == "SE-JKG-Uplands"
     assert call(url, "GET", "/devices/B1C2D3E4")[1]["name"] == "SE-JKG-Uplands"
+    assert store.device("B1C2D3E4")["book_at"] == {"name": 1}            # its own name: one you gave it elsewhere wins
     assert call(url, "POST", "/jobs/discover", {"region": 5})[0] == 400
 
 

@@ -8,7 +8,7 @@ a request through the client.
 
 import curses
 
-from ...apiclient import ApiError
+from ...apiclient import ApiError, edited
 from .dialogs import Button, ChoiceBox, Dialog, Field, ListBox, Progress, confirm, notice
 from .help import HelpWindow
 from .menu import Menu, MenuBar, MenuItem
@@ -708,8 +708,8 @@ class App:
         if dialog.run(self.screen, self.draw) is None:
             return
         try:
-            self.client.edit_device(d["node"], name=name.value.strip(), region=region.value.strip().upper(),
-                                    notes=notes.value.strip())
+            self.client.edit_device(d["node"], **edited(
+                d, name=name.value.strip(), region=region.value.strip().upper(), notes=notes.value.strip()))
         except ApiError as exc:
             self.refuse(exc.message)
             return
@@ -1170,7 +1170,8 @@ class App:
                     continue
                 name = f.value
             try:
-                entry = self.client.adopt(e["node"], e["region"], key=e.get("key"), name=name)
+                entry = self.client.adopt(e["node"], e["region"], key=e.get("key"), name=name,
+                                          own_name=bool(e["name"]))
             except ApiError as exc:
                 self.refuse(exc.message)
                 break

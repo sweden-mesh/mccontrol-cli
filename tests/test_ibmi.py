@@ -377,6 +377,7 @@ def test_5_finds_your_nodes_from_alive_with_no_region_asked_or_shown(api, monkey
     assert re.search(r"4FD099CC\s+SE-JKG-MAST", text) and "1 device(s) remembered." in text
     d = store.device("4FD099CC")
     assert d["name"] == "SE-JKG-MAST" and d["key"] == key and d["region"] == ""
+    assert d["book_at"] == {"name": 1}                             # its own name
 
 
 def test_discover_jkg_asks_a_region_1_adds_one_with_a_name_and_f6_adds_the_rest(api):
@@ -389,6 +390,7 @@ def test_discover_jkg_asks_a_region_1_adds_one_with_a_name_and_f6_adds_the_rest(
     assert "Name the Device" in text and "1 device(s) remembered." in text
     names = {d["node"]: d["name"] for d in store.devices()}
     assert names["1D5E6F7A"] == "Ridge" and names["B1C2D3E4"] == "SE-JKG-Uplands" and len(names) == 5
+    assert store.device("1D5E6F7A")["book_at"]["name"] > 1 and store.device("B1C2D3E4")["book_at"] == {"name": 1}  # typed; its own
 
 
 def test_discovery_where_nothing_answers_says_so(api):
@@ -604,3 +606,16 @@ def test_a_reply_of_several_lines_stays_on_its_row(api):
     api[0].ctx.script["C4D5E6F7|region"] = [0, "> * F\n se-jkp F"]
     text = walk(api, [(b"send Far region\r", 1.5)])
     assert "> * F  se-jkp F" in text                                # the results row: the break is a space
+
+
+def test_changing_the_notes_sends_neither_the_name_nor_an_empty_region(api, monkeypatch):
+    from types import SimpleNamespace
+    from mccontrol.apiclient import Client
+    from mccontrol.ui.IBMi import app
+    _server, url, store = api
+    d = store.add_device("Own", "4FD099CC" + "A" * 56, "", key="4FD099CC" + "A" * 56, own_name=True)
+    monkeypatch.setattr(app, "form", lambda *_a, **_k: (next(iter(app.ENTER)), ["Own", "", "on the roof"]))
+    window = SimpleNamespace(t=SimpleNamespace(message=""), c=Client(url), call=lambda f, *a, **k: f(*a, **k))
+    app.App.change_device(window, d)
+    kept = store.device("4FD099CC")
+    assert window.t.message == "Saved." and kept["notes"] == "on the roof" and kept["book_at"] == {"name": 1}

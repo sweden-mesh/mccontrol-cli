@@ -165,6 +165,7 @@ def test_discover_by_region_and_f7_remembers_everyone_with_names_where_the_fleet
     devices = json.loads((home / "devices.json").read_text())
     names = {d["node"]: d["name"] for d in devices}
     assert names["B1C2D3E4"] == "SE-JKG-Uplands" and names["1D5E6F7A"] == "" and len(devices) == 5
+    assert {d["node"]: d for d in devices}["B1C2D3E4"]["book_at"] == {"name": 1}         # the node's own name
     assert "2 device(s) remembered" in text
 
 
@@ -174,6 +175,7 @@ def test_by_region_then_f5_adds_the_tagged_and_asks_for_a_name(tmp_path):
                       env={"MCCONTROL_FAKE_RESULTS": fake})
     assert "Name the device" in text
     assert {d["name"] for d in json.loads((home / "devices.json").read_text())} >= {"UGO"}
+    assert {d["name"]: d for d in json.loads((home / "devices.json").read_text())}["UGO"]["book_at"]["name"] > 1   # typed
 
 
 def test_f4_edits_the_cursor_device(tmp_path):

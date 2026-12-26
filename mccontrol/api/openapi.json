@@ -2778,6 +2778,10 @@
      },
      "name": {
       "type": "string"
+     },
+     "own_name": {
+      "type": "boolean",
+      "description": "The name is the one the node gave itself: one you gave it in another tool wins over it"
      }
     },
     "description": "A discovered node to remember; a taken name gets -2, -3 ...",

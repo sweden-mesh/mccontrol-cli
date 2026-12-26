@@ -436,7 +436,7 @@ def test_d_finds_your_nodes_from_alive_with_no_region_asked_and_adopts_them(tmp_
     assert "Find the nodes" not in text and "FOUND 1: ADOPT WHICH?" in text and "se-jkp" not in text
     assert "1 device(s) remembered" in text
     d = {d["node"]: d for d in json.loads((home / "devices.json").read_text())}["4FD099CC"]
-    assert d["name"] == "SE-JKG-MAST" and d["region"] == "" and d["key"] == "4FD099CC" + "A" * 56
+    assert d["name"] == "SE-JKG-MAST" and d["region"] == "" and d["key"] == "4FD099CC" + "A" * 56 and d["book_at"] == {"name": 1}
 
 
 def test_the_palette_discovers_a_region_and_adopts_what_is_new_with_its_name(tmp_path):

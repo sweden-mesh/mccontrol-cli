@@ -355,6 +355,7 @@ def test_a_node_in_the_store_is_found_named_and_added_with_who_heard_it(store, s
     assert sorted(asked) == sorted([CATCHER, STRANGER])
     d = store.device(NODE[:8])
     assert (d["key"], d["mesh_only"], d["name"], d["ver"]) == (NODE, True, A1["opened"]["name"], "lou-21-arrc")
+    assert d["book_at"]["name"] == 1                                # its own name
     h = d["heard"]
     assert (h["by"], h["by_name"], h["snr"], h["hops"], h["via"], h["battery_mv"]) == (CATCHER[:8], "", -5.5, 2, 2, 3987)
     assert h["at"] == datetime.datetime.fromtimestamp(1795000050).isoformat(sep=" ")

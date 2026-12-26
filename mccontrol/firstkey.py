@@ -194,7 +194,7 @@ async def run(store, companion, spec, node_key_hex, password, reboot=False, name
         await companion.close()
     node8 = job.node[:8]
     if store.device(node8) is None:
-        store.add_device(name or node8, node8, "", key=job.node)
+        store.add_device(name or "", node8, "", key=job.node)    # unnamed until you name it: the id stands in
     if not result["need_reboot"]:           # a plain OK: no Observer image, so no Wi-Fi road
         store.update_device(node8, mesh_only=True)
     store.record(node8, "first key set, via admin", f"mesh/{node8}", None,

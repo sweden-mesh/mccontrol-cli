@@ -11,7 +11,7 @@ import os
 import sys
 import time
 
-from mccontrol.apiclient import ApiError
+from mccontrol.apiclient import ApiError, edited
 
 from . import art
 
@@ -1180,7 +1180,7 @@ class Board:
                     name = self.ask("Name the device", "name", body=[f"{e['node']}{where}; empty names it later."])
                 except Cancel:
                     continue
-            self.client.adopt(e["node"], e["region"], key=e["key"], name=name)
+            self.client.adopt(e["node"], e["region"], key=e["key"], name=name, own_name=bool(e["name"]))
             added += 1
         self.toast(f"{added} device(s) remembered")
 
@@ -1246,7 +1246,7 @@ class Board:
         name, region, notes = self.form(f"Edit {d['name'] or d['node']}", [["name", d["name"], False], ["region", d["region"], False],
                                                                            ["notes", d["notes"], False]],
                                         body=[f"Node {d['node']}, added {d['added'] or '?'}"])
-        self.client.edit_device(d["node"], name=name, region=region, notes=notes)
+        self.client.edit_device(d["node"], **edited(d, name=name, region=region, notes=notes))
         self.toast("saved")
 
     def v_forget(self, _arg):

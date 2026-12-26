@@ -103,3 +103,10 @@ def test_a_guest_login_says_so_and_counts_the_try(home, monkeypatch, capsys):
     use(monkeypatch, Comp(result="guest"), answers=("n",))
     assert cli.main(["firstkey", NODE, "--yes"]) == 1
     assert "guest" in capsys.readouterr().out
+
+
+def test_without_a_name_the_node_is_added_unnamed(home, monkeypatch):
+    use(monkeypatch, Comp(), answers=("y", ""))                            # go on; no reboot
+    assert cli.main(["firstkey", NODE]) == 0
+    d = home.device("A1B2C3D4")
+    assert d["name"] == "" and "name" not in (d.get("book_at") or {})      # its id is not a name you gave it

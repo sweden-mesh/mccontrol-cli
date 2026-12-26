@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from mccontrol import actions, book, cli, envelope, mcc3, plane, store as _store, transport
+from mccontrol import actions, apiclient, book, cli, envelope, mcc3, plane, store as _store, transport
 from test_plane import NODE, OWNER_SEED, STRANGER, alive
 
 T0 = 2000000000                       # after any stamp the clock gives these tests
@@ -481,3 +481,124 @@ def test_a_kept_list_with_what_cannot_be_used_is_cleaned_and_not_written_again_a
     assert a.book_state()["doc"]["nodes"] == {"1" * 64: {"added": 5, "f": {}}}
     states = [actions.book_sync(a, now=T0 + 120 * i)["state"] for i in range(4)]
     assert states[0] == "written" and states[2:] == ["unchanged", "unchanged"], "at most once more, when the node is added here"
+
+
+# -- whose name wins: the owner's, with a time or without, over the one the node gave itself ----------
+
+def _put(broker, name, at, counter=T0):
+    """Another tool's book on the server, with one node and its name."""
+    doc = {"v": 1, "at": counter, "by": "ha", "nodes": {NODE: {"added": 1795000000, "removed": None,
+                                                               "f": {"name": [name, at]}}}}
+    broker.retained[TOPIC] = book.seal_book(OWNER_SEED, doc, counter)
+
+
+def _served(broker):
+    return book.open_book(OWNER_SEED, BOOK_ID, broker.retained[TOPIC])[1]["nodes"][NODE]["f"]["name"]
+
+
+def _undate(store):
+    """A name from before the book: the device has no time for it."""
+    devices = store.devices()
+    devices[0].pop("book_at")
+    store._write_json(store.root / "devices.json", devices)
+
+
+@pytest.mark.parametrize("own", ["Aaa", "Zzz"])                     # before and after the owner's in the alphabet
+def test_a_name_without_a_date_wins_over_the_nodes_own(tmp_path, broker, own):
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    _undate(a)
+    _put(broker, own, 3)
+    assert actions.book_sync(a, now=T0 + 10)["state"] == "written"
+    assert a.device(NODE[:8])["name"] == "Mast" and _served(broker) == ["Mast", _store.UNDATED_NAME_AT]
+    assert actions.book_sync(a, now=T0 + 100)["state"] == "unchanged"
+    _put(broker, "Hill", 1790000000, T0 + 200)                      # a name given since wins
+    actions.book_sync(a, now=T0 + 300)
+    assert a.device(NODE[:8])["name"] == "Hill"
+
+
+@pytest.mark.parametrize("own", ["Aaa", "Zzz"])
+def test_a_found_nodes_own_name_yields_to_one_without_a_date_from_another_tool(tmp_path, broker, own):
+    a = make(tmp_path, "a")
+    actions.adopt(a, {"node": NODE, "key": NODE, "region": ""}, own, own_name=True)
+    assert a.device(NODE[:8])["book_at"] == {"name": _store.OWN_NAME_AT}
+    _put(broker, "Mast", 0)
+    assert actions.book_sync(a, now=T0 + 10)["state"] == "written"
+    assert a.device(NODE[:8])["name"] == "Mast" and _served(broker) == ["Mast", _store.UNDATED_NAME_AT]
+    a.update_device(NODE[:8], name="Hill")                          # the owner's own act: now
+    assert a.device(NODE[:8])["book_at"]["name"] > 1790000000
+
+
+def test_a_found_nodes_own_name_yields_to_a_dated_one(tmp_path, broker):
+    a = make(tmp_path, "a")
+    actions.adopt(a, {"node": NODE, "key": NODE, "region": ""}, "Own", own_name=True)
+    _put(broker, "Mast", 1795000000)
+    actions.book_sync(a, now=T0 + 10)
+    assert a.device(NODE[:8])["name"] == "Mast" and _served(broker) == ["Mast", 1795000000]
+
+
+@pytest.mark.parametrize("name", ["", None, 5])
+def test_an_undated_value_that_is_no_name_is_left_as_it_is(tmp_path, broker, name):
+    a = make(tmp_path, "a")
+    actions.adopt(a, {"node": NODE, "key": NODE, "region": ""}, "Own", own_name=True)
+    _put(broker, name, 0)
+    actions.book_sync(a, now=T0 + 10)
+    assert a.device(NODE[:8])["name"] == "Own" and _served(broker) == ["Own", 1]
+
+
+def test_a_name_typed_for_a_found_node_is_the_owners(tmp_path, broker):
+    a = make(tmp_path, "a")
+    actions.adopt(a, {"node": NODE, "key": NODE, "region": ""}, "Hill")
+    _put(broker, "Mast", 1790000000)
+    actions.book_sync(a, now=T0 + 10)
+    assert a.device(NODE[:8])["name"] == "Hill"
+
+
+def test_a_missing_name_filled_in_by_the_node_yields_to_the_owners(tmp_path, broker, monkeypatch):
+    a = make(tmp_path, "a")
+    a.add_device("", NODE, "", key=NODE)
+    answer = types.SimpleNamespace(ok=True, reply="> Own", code=0)
+    monkeypatch.setattr(actions, "send", lambda _s, _c, device=None, **_k: (0, 0, {device["node"]: answer}, 0))
+    assert actions.refresh_names(a, a.devices())[0] == 1
+    d = a.device(NODE[:8])
+    assert d["name"] == "Own" and d["book_at"]["name"] == 1 and d["book_at"]["ver"] > 1790000000
+    _put(broker, "Mast", 0)
+    actions.book_sync(a, now=T0 + 10)
+    assert a.device(NODE[:8])["name"] == "Mast"
+
+
+def test_a_name_the_owner_cleared_gives_way_to_the_nodes_own(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.add_device("Mast", NODE, "", key=NODE)
+    actions.book_sync(a, now=T0 + 10)
+    cleared = a.update_device(NODE[:8], name="")["book_at"]["name"]
+    assert a.update_device(NODE[:8], name="Own", _own_name=True)["book_at"]["name"] == cleared + 1
+    actions.book_sync(a, now=T0 + 100)
+    assert a.device(NODE[:8])["name"] == "Own" and _served(broker)[0] == "Own"
+
+
+def test_the_nodes_own_name_never_replaces_one_that_came_while_it_was_asked(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.add_device("", NODE, "", key=NODE)
+    a.update_device(NODE[:8], name="Mast")                              # typed, or taken from the list
+    at = a.device(NODE[:8])["book_at"]["name"]
+    d = a.update_device(NODE[:8], name="Own", ver="v1", _own_name=True)     # what a caller with an old device does
+    assert (d["name"], d["book_at"]["name"], d["ver"]) == ("Mast", at, "v1")
+
+
+def test_an_undated_name_in_the_kept_list_wins_over_the_nodes_own(tmp_path, broker):
+    a = make(tmp_path, "a")
+    a.add_device("Mast", STRANGER, "", key=STRANGER)                    # the name is taken here, so NODE has none
+    a.add_device("", NODE, "", key=NODE)
+    with a.book_change() as state:
+        state["doc"]["nodes"][NODE] = {"added": 5, "removed": None, "f": {"name": ["Mast", 0]}}
+    _put(broker, "Own", 1)
+    actions.book_sync(a, now=T0 + 10)
+    assert _served(broker) == ["Mast", _store.UNDATED_NAME_AT]
+
+
+def test_an_edit_form_sends_only_what_was_changed():
+    d = {"name": "Own", "region": "", "notes": None}
+    assert apiclient.edited(d, name="Own", region="", notes="on the roof") == {"notes": "on the roof"}
+    assert apiclient.edited(d, name="", region="", notes="") == {"name": ""}        # emptied is a change
+    assert apiclient.edited({"name": "Own "}, name="Own") == {}                          # a space at the end is not

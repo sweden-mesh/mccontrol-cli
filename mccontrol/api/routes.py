@@ -274,7 +274,8 @@ def adopt(ctx, _p, _q, body):
     node, region = _str(body, "node"), _str(body, "region")
     if not node or not (region or _str(body, "key")):
         raise bad("adopt needs the found entry's node, and its region or its whole key")
-    entry = actions.adopt(ctx.store, {"node": node, "region": region, "key": _str(body, "key")}, _str(body, "name", "") or "")
+    entry = actions.adopt(ctx.store, {"node": node, "region": region, "key": _str(body, "key")}, _str(body, "name", "") or "",
+                          own_name=body.get("own_name") is True)
     return 201, view(ctx, entry)
 
 
