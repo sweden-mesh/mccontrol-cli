@@ -169,13 +169,25 @@ def test_discover_by_region_and_f7_remembers_everyone_with_names_where_the_fleet
     assert "2 device(s) remembered" in text
 
 
+LONG = "Å" + "x" * 30 + "ö"           # 32 characters
+
+
 def test_by_region_then_f5_adds_the_tagged_and_asks_for_a_name(tmp_path):
     fake = json.dumps({"B1C2D3E4": [0, "> on"], "B1C2D3E4|get name": [14, ""]})
-    text, home = walk(tmp_path, [(DOWN, 0.3), (F[9], 0.3), (DOWN, 0.2), (b"\r", 0.5), (b"\r", 1.5), (b"\r", 0.4), (INS, 0.3), (F[5], 0.6), (b"UGO\r", 0.8), (b"\r", 0.4)],
+    text, home = walk(tmp_path, [(DOWN, 0.3), (F[9], 0.3), (DOWN, 0.2), (b"\r", 0.5), (b"\r", 1.5), (b"\r", 0.4), (INS, 0.3), (F[5], 0.6), (LONG.encode() + b"\r", 0.8), (b"\r", 0.4)],
                       env={"MCCONTROL_FAKE_RESULTS": fake})
     assert "Name the device" in text
-    assert {d["name"] for d in json.loads((home / "devices.json").read_text())} >= {"UGO"}
-    assert {d["name"]: d for d in json.loads((home / "devices.json").read_text())}["UGO"]["book_at"]["name"] > 1   # typed
+    assert {d["name"] for d in json.loads((home / "devices.json").read_text())} >= {LONG}
+    assert {d["name"]: d for d in json.loads((home / "devices.json").read_text())}[LONG]["book_at"]["name"] > 1   # typed
+
+
+def test_a_zero_byte_in_what_a_node_said_does_not_stop_the_screen(tmp_path):
+    def odd(home):
+        devices = json.loads((home / "devices.json").read_text())
+        next(d for d in devices if d["name"] == "Far").update(ver="v1\x00x", name="Fa\x00r")
+        (home / "devices.json").write_text(json.dumps(devices))
+    text, home = walk(tmp_path, [(F[4], 0.5), (b"\x08\x08\x08\x08Near", 0.3), (b"\r", 0.8)], prepare=odd)
+    assert "Saved." in text and "Near" in (home / "devices.json").read_text()
 
 
 def test_f4_edits_the_cursor_device(tmp_path):
@@ -184,6 +196,27 @@ def test_f4_edits_the_cursor_device(tmp_path):
     names = {d["node"]: d["name"] for d in json.loads((home / "devices.json").read_text())}
     assert names["C4D5E6F7"] == "Near"
     assert "Saved." in text
+
+
+def test_f4_takes_a_name_with_letters_outside_ascii_and_32_characters(tmp_path):
+    for i, typed in enumerate(("Fagerslätt", "Å" + "x" * 30 + "ö")):
+        text, home = walk(tmp_path / str(i), [(F[4], 0.5), (b"\x08\x08\x08" + typed.encode(), 0.3), (b"\r", 0.8)])
+        assert {d["node"]: d["name"] for d in json.loads((home / "devices.json").read_text())}["C4D5E6F7"] == typed
+        assert typed[3:10] in text                       # what "Far" did not have on the screen already
+
+
+def test_the_command_line_and_the_filter_of_the_list_take_letters_outside_ascii(tmp_path):
+    text, _home_ = walk(tmp_path / "line", [(b"\t" * 3, 0.3), ("set name väst".encode(), 0.4)])
+    assert "set name väst" in text
+    text, _home_ = walk(tmp_path / "list", [(b"\r", 0.6), ("väst".encode(), 0.4)])
+    assert "ä" in text[text.index("Filter:"):]          # each letter is drawn by itself
+
+
+def test_a_field_takes_no_more_than_its_width_of_letters_outside_ascii():
+    from mccontrol.apiclient import CHARACTER
+    from mccontrol.ui.MeshcoreCommander.dialogs import Field
+    f = Field("Name", "", width=2)
+    assert [f.handle(k) for k in (CHARACTER + ord("å"), 195, ord("b"), ord("c"))] == [True, False, True, False] and f.value == "åb"
 
 
 def test_f4_makes_the_name_a_node_gave_itself_the_owners_when_it_is_typed(tmp_path):

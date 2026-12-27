@@ -295,7 +295,7 @@ class App:
 
     def change_device(self, d):
         key, values = form(self.t, "Change Device", [
-            {"label": "Name", "value": shown_name(d), "width": 30},
+            {"label": "Name", "value": shown_name(d), "width": 32},
             {"label": "Region", "value": d.get("region") or "", "width": 8},
             {"label": "Notes", "value": d.get("notes") or "", "width": 44}],
             head=[f"Node . . . . . . . . . . . :  {d['node']}", f"Added  . . . . . . . . . . :  {d.get('added') or '?'}", *own_name_lines(d)],
@@ -630,7 +630,7 @@ class App:
                     continue
                 name = e.get("name") or ""
                 if not name and key in ENTER:
-                    k, values = form(self.t, "Name the Device", [{"label": "Name", "value": "", "width": 30}], context="found",
+                    k, values = form(self.t, "Name the Device", [{"label": "Name", "value": "", "width": 32}], context="found",
                                      head=[f"{e['node']}{' in ' + e['region'] if e.get('region') else ''} ({(e.get('outcome') or '')[:30]})",
                                            "Leave it empty to name it later."])
                     if values is None:

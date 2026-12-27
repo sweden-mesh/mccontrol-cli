@@ -119,6 +119,21 @@ def test_discovery_opens_only_our_alive_and_shows_the_node_wherever_it_is(store,
     user, password = broker.logins[-1]
     assert user.startswith("v1_") and user[3:] != store.public_key()
     assert json.loads(envelope._unb64(password.split(".")[1]))["client"] == "mccontrol"
+    broker.retained = {mcc3.alive_topic(NODE): alive(name="Renamed", sequence=10_000)}
+    actions.discover_alive(store)
+    d = store.device(NODE[:8])
+    assert (d["name"], d["node_name"]) == ("SE-JKG-MAST", "Renamed")           # the form tells it, the list keeps its name
+    store.update_device(NODE[:8], node_name="Newest")                   # what `get name` says after that message
+    actions.discover_alive(store)                                       # the same message read again is older
+    assert store.device(NODE[:8])["node_name"] == "Newest"
+    broker.retained = {mcc3.alive_topic(NODE): alive(name="", sequence=10_001)}
+    actions.discover_alive(store)                                       # one that says no name takes none away
+    assert store.device(NODE[:8])["node_name"] == "Newest"
+    for sequence in (10_002, 10_003):
+        store.update_device(NODE[:8], node_name="Newest")
+        broker.retained = {mcc3.alive_topic(NODE): alive(name="SE-JKG-Gräshagen-Norr", sequence=sequence)}
+        actions.discover_alive(store)                                   # a newer message counts, also with the name it had before
+        assert store.device(NODE[:8])["node_name"] == "SE-JKG-Gräshagen-Norr"
 
 
 def test_the_shared_secret_is_cached_per_command_key_private_and_reused(store, broker, monkeypatch):

@@ -9,6 +9,8 @@ import datetime
 import os
 import sys
 
+from mccontrol.apiclient import character, on_screen, typed
+
 ENTER = (curses.KEY_ENTER, 10, 13)
 BACKSPACE = (curses.KEY_BACKSPACE, 127, 8, curses.KEY_DC)
 EXIT = (curses.KEY_F3, curses.KEY_F12, 27)
@@ -80,7 +82,7 @@ class Terminal:
         w, h = self.size
         if not (0 <= y < h) or x >= w:
             return
-        text = text.replace("\r", " ").replace("\n", " ")
+        text = on_screen(text)
         try:
             self.win.addnstr(y, x, text, max(0, w - x - 1), self.attr.get(attr, attr) if isinstance(attr, str) else attr)
         except curses.error:
@@ -134,6 +136,8 @@ class Terminal:
             if key == 12:
                 self.win.clearok(True)
                 continue
+            if 128 <= key < 256:
+                return character(key, self.win, curses.ungetch)
             if key != 27:
                 return key
             self.win.nodelay(True)
@@ -243,9 +247,9 @@ class Terminal:
                 elif recall and key in (curses.KEY_UP, curses.KEY_DOWN):
                     pos = max(0, pos - 1) if key == curses.KEY_UP else min(len(recall), pos + 1)
                     buf = recall[pos] if pos < len(recall) else ""
-                elif 32 <= key < 127:
+                elif typed(key):
                     if len(buf) < width or width >= 40:
-                        buf += chr(key)
+                        buf += typed(key)
                 else:
                     return key, buf
         finally:

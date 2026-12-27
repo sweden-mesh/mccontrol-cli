@@ -395,13 +395,13 @@ def test_5_finds_your_nodes_from_alive_with_no_region_asked_or_shown(api, monkey
 def test_discover_jkg_asks_a_region_1_adds_one_with_a_name_and_f6_adds_the_rest(api):
     _server, _url, store = api
     api[0].ctx.script["1D5E6F7A"] = [17, ""]
-    text = walk(api, [(b"discover JKG\r", 1.5), (b"1\r", 0.6), (b"Ridge\r", 0.8), (F[6], 0.8)])
+    text = walk(api, [(b"discover JKG\r", 1.5), (b"1\r", 0.6), (("Å" + "x" * 30 + "ö").encode() + b"\r", 0.8), (F[6], 0.8)])
     assert "Work with Found Devices" in text and "Found in JKG: 4" in text
     assert re.search(r"A1B2C3D4\s+JKG\s+SE-JKG-Meadow\s+= Meadow", text)
     assert "= (unnamed)" in text                                  # 9E8F7A6B is known, without a name
     assert "Name the Device" in text and "1 device(s) remembered." in text
     names = {d["node"]: d["name"] for d in store.devices()}
-    assert names["1D5E6F7A"] == "Ridge" and names["B1C2D3E4"] == "SE-JKG-Uplands" and len(names) == 5
+    assert names["1D5E6F7A"] == "Å" + "x" * 30 + "ö" and names["B1C2D3E4"] == "SE-JKG-Uplands" and len(names) == 5
     assert store.device("1D5E6F7A")["book_at"]["name"] > 1 and store.device("B1C2D3E4")["book_at"] == {"name": 1}  # typed; its own
 
 
@@ -618,6 +618,22 @@ def test_a_reply_of_several_lines_stays_on_its_row(api):
     api[0].ctx.script["C4D5E6F7|region"] = [0, "> * F\n se-jkp F"]
     text = walk(api, [(b"send Far region\r", 1.5)])
     assert "> * F  se-jkp F" in text                                # the results row: the break is a space
+
+
+def test_a_zero_byte_in_what_a_node_said_does_not_stop_the_screen(api):
+    _server, _url, store = api
+    store.update_device("C4D5E6F7", ver="v1\x00x", name="Fa\x00r")
+    text = walk(api, [(b"1\r", 0.8), (b"8\r", 0.8)])
+    assert "Fa r" in text and "v1 x" in text
+
+
+def test_a_name_and_a_command_take_letters_outside_ascii(api):
+    _server, _url, store = api
+    for typed in ("Fagerslätt", "Å" + "x" * 30 + "ö"):
+        before = store.device("C4D5E6F7")["name"]
+        text = walk(api, [(b"1\r", 0.8), (b"2\r", 0.6), (b"\x08" * len(before) + typed.encode() + b"\r", 0.8), ("väst".encode(), 0.4)])
+        assert store.device("C4D5E6F7")["name"] == typed
+        assert "Saved." in text and "väst" in text
 
 
 def test_changing_the_notes_sends_neither_the_name_nor_an_empty_region(api, monkeypatch):

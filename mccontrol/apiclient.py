@@ -39,8 +39,50 @@ def shown_name(device):
 
 
 def own_name_lines(device):
-    """What the node calls itself, for the form; nothing when the owner named it."""
-    return [f"The node calls itself {device['name']}.", "Type a name to give it yours."] if device.get("own_name") else []
+    """What the node calls itself, for the form; nothing when the owner named it. The list may have a number after
+    the name, when another device had it already: `node_name` is what the node said last."""
+    if not device.get("own_name"):
+        return []
+    return [f"The node calls itself {device.get('node_name') or device['name']}.", "Type a name to give it yours."]
+
+
+def on_screen(text):
+    """`text` as one row can show it: a line break (a region map is several lines) or another control character is a
+    space. Curses would jump to the next row, or stop the program at a zero byte."""
+    return "".join(c if c.isprintable() or c == JOINER else " " for c in text)
+
+
+JOINER = "\u200d"           # holds the parts of one emoji together
+CHARACTER = 0x200000        # added to a character's number, so that no curses key has the same one
+
+
+def character(first, win, ungetch):
+    """The key for a character that is not ASCII, whose first byte curses has just given: a terminal sends it as two
+    to four bytes, and curses hands them over one by one. Bytes that are not a character give `first` back, which
+    no screen has a use for; a key that came after them is put back with `ungetch`. Leaves `win` waiting for keys without a limit."""
+    more = 1 if 0xC2 <= first <= 0xDF else 2 if 0xE0 <= first <= 0xEF else 3 if 0xF0 <= first <= 0xF4 else 0
+    data = [first]
+    win.timeout(300)        # they come together, or nearly so on a slow link; a lone byte is from a terminal without UTF-8
+    try:
+        while len(data) <= more:
+            byte = win.getch()
+            if not 0x80 <= byte <= 0xBF:
+                if byte != -1:
+                    ungetch(byte)
+                return first
+            data.append(byte)
+    finally:
+        win.timeout(-1)
+    try:
+        text = bytes(data).decode("utf-8")
+    except UnicodeDecodeError:
+        return first
+    return CHARACTER + ord(text) if text.isprintable() or text == JOINER else first
+
+
+def typed(key):
+    """The character a key types into a field, or "" for a key that types none."""
+    return chr(key) if 32 <= key < 127 else chr(key - CHARACTER) if key >= CHARACTER else ""
 
 
 class Client:

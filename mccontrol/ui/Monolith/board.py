@@ -11,7 +11,7 @@ import os
 import sys
 import time
 
-from mccontrol.apiclient import ApiError, edited, own_name_lines, shown_name
+from mccontrol.apiclient import ApiError, character, edited, on_screen, own_name_lines, shown_name, typed
 
 from . import art
 
@@ -302,7 +302,7 @@ class Board:
 
     def put(self, y, x, text, role="base", attr=0):
         w, h = self.size
-        text = self.fold(text).replace("\r", " ").replace("\n", " ")   # a region map is lines: never a jump
+        text = on_screen(self.fold(text))
         if not (0 <= y < h) or x >= w or x < 0:
             return
         try:
@@ -583,6 +583,8 @@ class Board:
         if key == CTRL_L:                               # draw every cell again
             self.win.clearok(True)
             return -1
+        if 128 <= key < 256:
+            return character(key, self.win, curses.ungetch)
         if key != ESC:
             return key
         # curses has already waited ESCDELAY for a sequence: what follows Esc at once (Alt+x)
@@ -690,8 +692,8 @@ class Board:
             if back:
                 self.line = back[pos] if pos < len(back) else ""
             return "nav"
-        if 32 <= key < 127:
-            self.line += chr(key)
+        if typed(key):
+            self.line += typed(key)
             return "nav"
         return "pass"
 
@@ -815,8 +817,8 @@ class Board:
                 on ^= {shown[cur][1]}
             elif key in BACKSPACES and query:
                 text = text[:-1]
-            elif query and 32 <= key < 127:
-                text += chr(key)
+            elif query and typed(key):
+                text += typed(key)
                 cur = 0
 
     def form(self, title, fields, body=()):
@@ -854,8 +856,8 @@ class Board:
                 cur = (cur - 1) % len(fields)
             elif key in BACKSPACES:
                 values[cur] = values[cur][:-1]
-            elif 32 <= key < 127:
-                values[cur] += chr(key)
+            elif typed(key):
+                values[cur] += typed(key)
 
     def ask(self, title, label, initial="", body=(), history=(), secret=False):
         """One line of text; Up/Down walk `history`. Esc raises Cancel."""
@@ -884,8 +886,8 @@ class Board:
             elif key == curses.KEY_DOWN and back:
                 pos = min(len(back), pos + 1)
                 value = back[pos] if pos < len(back) else ""
-            elif 32 <= key < 127:
-                value += chr(key)
+            elif typed(key):
+                value += typed(key)
 
     def confirm(self, title, lines):
         """A decision that takes something away: y goes ahead, anything else does not."""

@@ -138,6 +138,11 @@ def test_the_spec_carries_the_firmwares_numbers():
                 p["direct_report"]["max_size"]
 
 
+def test_an_announced_name_and_version_come_without_control_characters():
+    opened = mcc3.open_signed_announce(K_MALIVE, OWNER, announce_of(name="Fa\x1bgers\x00lätt", version="v\x1b1"))
+    assert (opened["name"], opened["version"]) == ("Fagerslätt", "v1")
+
+
 def test_the_signed_announce_is_165_bytes_signed_by_the_node_and_pinned():
     body = bytes.fromhex(A1["payload"])[:mcc3.ANNOUNCE_SIZE]
     signed = mcc3.sign_announce(NODE_SEED, body)
@@ -348,7 +353,7 @@ def store(tmp_path):
 def test_a_node_in_the_store_is_found_named_and_added_with_who_heard_it(store, server):
     server.retained = {mcc3.node_topic(NODE): X["entry"]}
     asked = []
-    found = actions.discover_alive(store, add=True, observer_name=lambda k: asked.append(k) or {STRANGER: "DEMO-Grannen"}.get(k))
+    found = actions.discover_alive(store, add=True, observer_name=lambda k: asked.append(k) or {STRANGER: "DEMO-\x1bGran\x00nen"}.get(k))
     assert [(e["key"], e["state"], e["added"]) for e in found] == [(NODE, "heard", True)]
     assert mcc3.NODE_FILTER in server.subscribed and server.published == []         # a read: nothing sent
     assert not any(t.startswith("mcc/heard/") for t in server.subscribed)
@@ -364,6 +369,24 @@ def test_a_node_in_the_store_is_found_named_and_added_with_who_heard_it(store, s
     now = datetime.datetime.fromtimestamp(1795000050 + 9 * 3600)
     assert directory.heard_text(d, now) == f"heard by {CATCHER[:8]} 9 h ago, -5.5 dB, 2 hops"
     assert directory.relays_text(d, store.devices()) == f"DEMO-Grannen (direct, 7.5 dB), {CATCHER[:8]} (2 hops, -5.5 dB)"
+
+
+@pytest.mark.parametrize("name,listed,told", [
+    ("SE-JKG-Gräshagen-N", "SE-JKG-Gräshage-2", "SE-JKG-Gräshage…"),        # an announce has room for 16 bytes
+    ("SE-JKG-Granåker", "SE-JKG-Granåker-2", "SE-JKG-Granåker…"),              # just as long: it cannot be told apart
+    ("SE-JKG-Skog13🏠", "SE-JKG-Skog13-2", "SE-JKG-Skog13…"),                  # 13: the house did not fit
+    ("SE-JKG-Habo1", "SE-JKG-Habo1-2", "SE-JKG-Habo1")])
+def test_a_name_an_announce_had_no_room_for_is_told_as_cut_off(store, server, name, listed, told):
+    store.add_device(listed[:-2], STRANGER, "", key=STRANGER)
+    server.retained = {mcc3.node_topic(NODE): entry_of(announce_of(name=name))}
+    actions.discover_alive(store, add=True)
+    d = store.device(NODE[:8])
+    assert (d["name"], d["node_name"]) == (listed, told)
+    later = announce_of(name="Fresh", boot=A1["fields"]["boot"] + 1)
+    server.retained = {mcc3.node_topic(NODE): entry_of(later)}
+    actions.discover_alive(store)
+    d = store.device(NODE[:8])
+    assert (d["name"], d["node_name"]) == (listed, "Fresh")             # the node was renamed since
 
 
 def test_another_owners_entries_and_forged_ones_never_reach_the_list(store, server):

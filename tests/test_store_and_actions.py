@@ -244,6 +244,9 @@ def test_discover_finds_the_nodes_that_answer_your_signature_and_marks_the_known
     assert [(e["node"], e["region"], e["code"]) for e in found] == [("AAAAAAAA", "JKG", 0), ("BBBBBBBB", "JKG", 17)]
     assert found[0]["known_as"] == "MAST" and found[1]["known_as"] is None
     assert found[0]["outcome"] == "> on" and found[1]["outcome"].startswith("refused: rate-limited")
+    monkeypatch.setattr(transport, "discover", lambda *_a, **_k: [{"node": "BBBBBBBB", "region": "JKG", "code": 0, "reply": "> on"}])
+    monkeypatch.setattr(transport, "send", lambda *_a, **_k: (0, {"BBBBBBBB": envelope.Result("BBBBBBBB", 0, 0, "get name", "> Fa\x1bgers\x00lätt")}))
+    assert actions.discover(store, "jkg")[0]["name"] == "Fagerslätt"
     entry = actions.adopt(store, found[1])
     assert entry["name"] == "" and entry["region"] == "JKG"          # unnamed until you name it
     assert store.device("BBBBBBBB")["node"] == "BBBBBBBB"

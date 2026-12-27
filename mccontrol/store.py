@@ -419,6 +419,12 @@ class Store:
                 if _own_name and (entry.get("name") or any(
                         d["name"].lower() == str(changes.get("name") or "").lower() for d in devices if d is not entry)):
                     changes.pop("name", None)
+                for kind in ("heard", "alive"):          # what the node calls itself, from a message not read before
+                    new, old = changes.get(kind) or {}, entry.get(kind) or {}
+                    if new.get("name") and any(new.get(k) != old.get(k) for k in ("boot", "sequence")):
+                        # an announce has room for 16 bytes: a name that long may be cut off, before a letter of up to four
+                        cut = kind == "heard" and len(new["name"].encode()) > 12
+                        changes["node_name"] = new["name"] + "…" * cut
                 changed = [f for f in BOOK_FIELDS if f in changes and changes[f] != entry.get(f)]
                 if changes.get("name") and "name" not in changed and stands_in(entry) and _from_book is None:
                     changed.append("name")              # the owner gives it the name it gave itself: now the owner's

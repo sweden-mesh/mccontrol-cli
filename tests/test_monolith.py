@@ -542,6 +542,24 @@ def test_h_shows_history_e_edits_and_del_forgets_after_a_confirm(tmp_path):
     assert "C4D5E6F7" not in (home / "devices.json").read_text()
 
 
+def test_a_zero_byte_in_what_a_node_said_does_not_stop_the_screen(tmp_path):
+    def odd(home):
+        devices = json.loads((home / "devices.json").read_text())
+        next(d for d in devices if d["name"] == "Far").update(ver="v1\x00x", name="Fa\x00r")
+        (home / "devices.json").write_text(json.dumps(devices))
+    text, _home_ = walk(tmp_path, [(b"o", 0.5)], prepare=odd)
+    assert "Fa r" in text and "embedded null" not in text
+
+
+def test_a_name_and_a_command_take_letters_outside_ascii(tmp_path):
+    text, home = walk(tmp_path, [(b"e", 0.6), (b"\x7f" * 10 + "Fagerslätt".encode(), 0.3), (b"\r", 0.3), (b"\r", 0.3), (b"\r", 0.8),
+                                 (b":", 0.4), ("väst".encode(), 0.4), (b"\x1b", 0.4), (b"c", 0.4), ("set name Öst".encode(), 0.4)])
+    assert "Fagerslätt" in [d["name"] for d in json.loads((home / "devices.json").read_text())]
+    assert "väst" in text and "set name Öst" in text
+    text, _home_ = walk(tmp_path / "line", [(b"\t" * 3, 0.4), ("set name Räv".encode(), 0.4)])
+    assert "set name Räv" in text
+
+
 def test_e_makes_the_name_a_node_gave_itself_the_owners_when_it_is_typed(tmp_path):
     def own(home):
         devices = json.loads((home / "devices.json").read_text())

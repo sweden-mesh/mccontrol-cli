@@ -8,7 +8,7 @@ a request through the client.
 
 import curses
 
-from ...apiclient import ApiError, edited, own_name_lines, shown_name
+from ...apiclient import ApiError, edited, own_name_lines, shown_name, typed
 from .dialogs import Button, ChoiceBox, Dialog, Field, ListBox, Progress, confirm, notice
 from .help import HelpWindow
 from .menu import Menu, MenuBar, MenuItem
@@ -364,8 +364,8 @@ class App:
             self.recall = (back, pos)
             if back:
                 self.line = back[pos] if pos < len(back) else ""
-        elif 32 <= key < 127:
-            self.line += chr(key)
+        elif typed(key):
+            self.line += typed(key)
         else:
             return False
         return True
@@ -702,7 +702,7 @@ class App:
         d = self.cursor_device
         if not d:
             return
-        name, region, notes = Field("Name", shown_name(d), width=30), Field("Region", d.get("region") or "", width=8), Field("Notes", d.get("notes") or "", width=40)
+        name, region, notes = Field("Name", shown_name(d), width=32), Field("Region", d.get("region") or "", width=8), Field("Notes", d.get("notes") or "", width=40)
         dialog = Dialog(f"Edit {d.get('name') or d['node']}", fields=[name, region, notes],
                         body=[f"Node {d['node']}, added {d.get('added', '?')}", *own_name_lines(d)], width=64)
         if dialog.run(self.screen, self.draw) is None:
@@ -1162,7 +1162,7 @@ class App:
             e = self.found[i]
             name = e["name"]
             if not name and ask:
-                f = Field("Name", "", width=30)
+                f = Field("Name", "", width=32)
                 where = f" in {e['region']}" if e["region"] else ""
                 d = Dialog("Name the device", fields=[f], body=[f"{e['node']}{where} ({e['outcome'][:30]})",
                                                                 "Leave empty to name it later."], width=56)

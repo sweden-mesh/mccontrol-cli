@@ -688,6 +688,26 @@ def test_what_is_no_text_is_no_clearing(tmp_path, broker, value):
     assert a.device(NODE[:8])["name"] == "Mast"
 
 
+def test_the_form_tells_the_name_the_node_gave_and_not_the_numbered_one(tmp_path, monkeypatch):
+    a = make(tmp_path, "a")
+    a.add_device("Same", STRANGER, "", key=STRANGER)
+    found = {"node": NODE, "key": NODE, "region": ""}
+    d = actions.adopt(a, found, "Sa\x1bme\x00", own_name=True)
+    assert (d["name"], d["node_name"]) == ("Same-2", "Same")
+    d["own_name"] = _store.stands_in(d)
+    assert apiclient.own_name_lines(d)[0] == "The node calls itself Same."
+    # the name it says later is the newer one; the list keeps the name it has
+    answer = types.SimpleNamespace(ok=True, reply="> Re\x00named", code=0)
+    monkeypatch.setattr(actions, "send", lambda _s, _c, device=None, **_k: (0, 0, {device["node"]: answer}, 0))
+    actions.refresh_names(a, [a.device(NODE[:8])])
+    d = a.device(NODE[:8])
+    assert d["name"] == "Same-2" and apiclient.own_name_lines({**d, "own_name": True})[0] == "The node calls itself Renamed."
+    a.remove_device(NODE[:8])
+    assert "node_name" not in actions.adopt(a, found, "Other", own_name=True)
+    a.remove_device(NODE[:8])
+    assert "node_name" not in actions.adopt(a, found, "Same")             # a name the owner typed
+
+
 def test_the_nodes_own_name_never_replaces_one_that_came_while_it_was_asked(tmp_path, broker):
     a = make(tmp_path, "a")
     a.add_device("", NODE, "", key=NODE)

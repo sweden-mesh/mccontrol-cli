@@ -138,6 +138,12 @@ def test_a_node_seen_but_silent_gets_one_ver_and_nothing_more(store, monkeypatch
     assert store.device(NODE[:8])["alive"]["state"] == "offline"
 
 
+def test_the_version_is_kept_without_control_characters(store, monkeypatch):
+    server = Server(owner_of(store), retained=sealed_alive(owner_of(store)).encode(),
+                    answers={"ver": (0, "> v1\x1b[2J\x00x"), "get sensors": (0, "> " + SENSORS)})
+    assert run(store, server, monkeypatch)["ver"].startswith("v1[2Jx") and store.device(NODE[:8])["ver"] == "v1[2Jx"
+
+
 def test_a_node_that_answers_gets_ver_then_get_sensors_and_its_row_shows_both(store, monkeypatch):
     server = Server(owner_of(store), retained=sealed_alive(owner_of(store)).encode(),
                     answers={"ver": (0, "> " + VER), "get sensors": (0, "> " + SENSORS)})

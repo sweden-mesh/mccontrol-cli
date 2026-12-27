@@ -4,6 +4,8 @@ it; F1 calls the terminal's `on_help` with the screen's context and carries on."
 
 import curses
 
+from mccontrol.apiclient import typed
+
 from . import fmt
 from .terminal import BACKSPACE, ENTER, EXIT, fkey
 
@@ -120,7 +122,7 @@ class OptList:
             if key == fkey(1):
                 _help(self.term, self.context)
                 continue
-            if key in ENTER or key == 27 or key < 0 or (key >= 256 and key not in NAVIGATION and key not in BACKSPACE):
+            if key in ENTER or key == 27 or key < 0 or (key >= 256 and key not in NAVIGATION and key not in BACKSPACE and not typed(key)):
                 picks = [(self.opts[i].strip(), self.rows[i][2]) for i in sorted(self.opts)
                          if i < len(self.rows) and self.opts[i].strip()]
                 command = self.command.strip()
@@ -135,8 +137,8 @@ class OptList:
                         self.focus = "list"
                 elif key in (curses.KEY_UP, curses.KEY_DOWN, 9, curses.KEY_BTAB):
                     self.focus = "list"
-                elif 32 <= key < 127:
-                    self.command += chr(key)
+                elif typed(key):
+                    self.command += typed(key)
                 continue
             if key == curses.KEY_DOWN and self.cursor < len(self.rows) - 1:
                 self.cursor += 1
@@ -154,9 +156,9 @@ class OptList:
                     self.opts[self.cursor] = fmt.opt_typed(self.opts.get(self.cursor, ""), chr(key))
             elif key in BACKSPACE or key == 32:
                 self.opts.pop(self.cursor, None)
-            elif 32 < key < 127 and self.prompt:
+            elif typed(key) and self.prompt:
                 self.focus = "cmd"
-                self.command += chr(key)
+                self.command += typed(key)
 
 
 def form(term, title, fields, head=(), keys=("F1=Help   F3=Exit   F12=Cancel",), context="main", instruction="Type choices, press Enter.",

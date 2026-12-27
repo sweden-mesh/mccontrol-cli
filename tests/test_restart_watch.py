@@ -2,6 +2,7 @@
 the node's own alive for its boot message instead of calling silence a failure, and after an
 update sends `ver` and holds it against the build the node announced. A FAKE broker plays a lou-20
 node on a FAKE clock: what it publishes, and when, is the test's script. Nothing opens a broker."""
+from types import SimpleNamespace
 import types
 
 import pytest
@@ -168,6 +169,15 @@ def test_esc_stops_the_watch():
     node = Node(c, retained=alive(), plan={})
     _t, _p, _a, w = watch(node, progress=lambda elapsed, total, answered: elapsed > 10)
     assert w["state"] == "stopped" and 10 <= c.t < 15
+
+
+def test_the_version_after_an_update_is_kept_without_control_characters(monkeypatch):
+    kept = {}
+    store = SimpleNamespace(device=lambda _n: None, update_device=lambda _n, **c: kept.update(c))
+    answer = SimpleNamespace(ok=True, reply="> v1\x1b\x00x (Build: 1)")
+    monkeypatch.setattr(actions, "_send_mcc3", lambda *_a, **_k: (0, 0, {"N": answer}, 0))
+    lines = actions._verify_update(store, {}, {"node": "N"}, None, None, None)
+    assert kept == {"ver": "v1x (Build: 1)"} and "now on v1x " in lines[0]
 
 
 def test_update_target_and_runs_build():

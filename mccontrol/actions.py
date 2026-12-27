@@ -821,7 +821,7 @@ def _verify_update(store, config, device, result, progress, script):
     ver = got.get(device["node"])
     if ver is None or not ver.ok:
         return [f"{'':12} ver: {outcome_line(ver, fresh.get('ver'))}"]
-    text = (ver.reply or "").lstrip("> ").strip()
+    text = mcc3.printable((ver.reply or "").lstrip("> ")).strip()
     store.update_device(device["node"], ver=text[:60])
     text = text.split(" (Build")[0]
     if target is None:
@@ -1058,12 +1058,14 @@ def refresh_names(store, devices, wait_secs=None, progress=None, script=None):
             if r is None or not r.ok or not r.reply:
                 lines.append(f"{label[:12]:12} {command}: {outcome_line(r)}")
                 continue
-            value = r.reply.lstrip("> ").strip()
+            value = mcc3.printable(r.reply.lstrip("> ")).strip()
             if command == "ver":
                 changes["ver"] = value[:40]
                 versioned += 1
-            elif not d.get("name") and value:
-                changes["name"] = value[:40]
+            elif value:
+                changes["node_name"] = value[:40]
+                if not d.get("name"):
+                    changes["name"] = value[:40]
             lines.append(f"{label[:12]:12} {command}: {value[:40]}")
         if changes:
             kept = store.update_device(d["node"], _own_name=True, **changes)
@@ -1153,7 +1155,7 @@ def discover(store, region, wait_secs=None, progress=None, script=None):
         for entry in found:
             r = names.get(entry["node"])
             if r is not None and r.ok and r.reply:
-                entry["name"] = r.reply.lstrip("> ").strip()[:40]
+                entry["name"] = mcc3.printable(r.reply.lstrip("> ")).strip()[:40]
     return found
 
 
@@ -1162,13 +1164,15 @@ def adopt(store, entry, name="", own_name=False):
     name (a name-plus-number is used if the name is taken). A node found by its alive has a
     whole key and no region: mcc3 needs none. `own_name`: the name is the
     one the node gave itself, so it does not win over one you gave it in another tool."""
-    name = (name or "").strip()
+    name = mcc3.printable(name or "").strip()
     base, n = name, 2
     while name and any(d["name"].lower() == name.lower() for d in store.devices()):
         name = f"{base}-{n}"
         n += 1
     added = store.add_device(name, entry["node"], entry.get("region") or "", "found by discovery",
                              key=entry.get("key"), own_name=own_name)
+    if own_name and name != base:
+        added = store.update_device(added["node"], node_name=base)       # the form tells what the node calls itself
     if entry.get("alive"):
         added = store.update_device(added["node"], alive=entry["alive"])
     return added
@@ -1381,7 +1385,7 @@ def check_added(store, device, wait_secs=None, progress=None, script=None, clien
                          + ("; nothing more is sent. It may be offline, or its owner key is not yours"
                             if r is None else "; nothing more is sent"))
             break
-        replies[command] = (r.reply or "").lstrip("> ").strip()
+        replies[command] = mcc3.printable((r.reply or "").lstrip("> ")).strip()
         if command == "ver" and replies[command]:
             store.update_device(device["node"], ver=replies[command][:60])
     else:
@@ -1477,7 +1481,7 @@ def _announced(store, seed, cache, entries, announced, add, observer_name):
             names[c["key"]] = known["name"] if known else ""
             if not known and observer_name:
                 try:
-                    names[c["key"]] = (observer_name(c["key"]) or "")[:40]
+                    names[c["key"]] = mcc3.printable(observer_name(c["key"]) or "")[:40]
                 except Exception:       # noqa: BLE001 -- a name is a nicety; Beacon may be away
                     pass
         rows = catcher_rows(entry["catchers"], devices, names)

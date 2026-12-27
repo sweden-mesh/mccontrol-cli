@@ -3,6 +3,8 @@
 import curses
 import os
 
+from ...apiclient import character, on_screen
+
 KEY_ENTER = (curses.KEY_ENTER, 10, 13)
 KEY_BACKSPACE = (curses.KEY_BACKSPACE, 127, 8)
 EXIT_KEYS = (curses.KEY_F3, curses.KEY_F12, 27)        # F3 and F12 as the first interface had them; Esc
@@ -167,7 +169,7 @@ class Screen:
         w, h = self.size
         if not (0 <= y < h) or x >= w:
             return
-        text = text.replace("\r", " ").replace("\n", " ")
+        text = on_screen(text)
         if x < 0:
             text, x = text[-x:], 0
         try:
@@ -243,6 +245,8 @@ class Screen:
                 self.mouse = (y, x)
                 return key
             return self.key()                               # a release on its own: nothing
+        if 128 <= key < 256:
+            return character(key, self.win, curses.ungetch)
         if key != 27:
             return key
         self.win.nodelay(True)

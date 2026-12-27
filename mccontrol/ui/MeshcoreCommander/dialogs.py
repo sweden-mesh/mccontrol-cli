@@ -7,6 +7,7 @@ Tab and Shift+Tab move between controls, Enter triggers the default button from 
 
 import curses
 
+from ...apiclient import typed
 from .screen import KEY_BACKSPACE, KEY_ENTER
 
 
@@ -29,8 +30,8 @@ class Field:
         elif key == curses.KEY_DOWN and self.history:
             self._hist = min(len(self.history), self._hist + 1)
             self.value = self.history[self._hist] if self._hist < len(self.history) else ""
-        elif 32 <= key < 127 and len(self.value) < self.width:
-            self.value += chr(key)
+        elif typed(key) and len(self.value) < self.width:
+            self.value += typed(key)
         else:
             return False
         return True
@@ -372,8 +373,8 @@ class ListBox:
             elif key in KEY_BACKSPACE:
                 self.filter = self.filter[:-1]
                 self._rebuild()
-            elif 32 <= key < 127:
-                self.filter += chr(key)
+            elif typed(key):
+                self.filter += typed(key)
                 self._rebuild()
 
 

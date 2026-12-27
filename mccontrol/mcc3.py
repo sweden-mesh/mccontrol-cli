@@ -630,6 +630,11 @@ ALIVE_FIELDS = ("boot", "sequence", "uptime", "clock", "last_counter", "interval
                 "fingerprint", "via", "battery_mv", "version", "region", "name")
 
 
+def printable(text):
+    """A name or a version from a node without its control characters: it is shown in a terminal, which would obey them."""
+    return "".join(c for c in text if c.isprintable() or c == "\u200d")         # the joiner inside an emoji stays
+
+
 def _lp(text, limit):
     data = _cut(text.encode("utf-8"), limit)
     return bytes([len(data)]) + data
@@ -681,7 +686,7 @@ def open_alive(keys, payload):
         n = p[at]
         if at + 1 + n > ALIVE_PLAIN:
             raise Refused("bad-fields")
-        out[name] = p[at + 1:at + 1 + n].decode("utf-8", "replace")
+        out[name] = printable(p[at + 1:at + 1 + n].decode("utf-8", "replace"))
         at += 1 + n
     out["at_results"] = []
     count = p[at] if at < ALIVE_PLAIN else 0
@@ -766,7 +771,7 @@ def open_announce(key, command_key_hex, payload):
         n = p[at]
         if n > limit or at + 1 + n > ANNOUNCE_SEALED:
             raise Refused("bad-fields")
-        out[name] = p[at + 1:at + 1 + n].decode("utf-8", "replace")
+        out[name] = printable(p[at + 1:at + 1 + n].decode("utf-8", "replace"))
         at += 1 + n
     return out
 
