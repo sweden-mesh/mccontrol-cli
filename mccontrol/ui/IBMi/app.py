@@ -3,7 +3,7 @@ request to the API through the client. Nothing here signs, sends or reads a file
 
 import curses
 
-from mccontrol.apiclient import ApiError, edited
+from mccontrol.apiclient import ApiError, edited, own_name_lines, shown_name
 
 from . import fmt
 from .panels import OptList, confirm, form, show
@@ -295,10 +295,10 @@ class App:
 
     def change_device(self, d):
         key, values = form(self.t, "Change Device", [
-            {"label": "Name", "value": d.get("name") or "", "width": 30},
+            {"label": "Name", "value": shown_name(d), "width": 30},
             {"label": "Region", "value": d.get("region") or "", "width": 8},
             {"label": "Notes", "value": d.get("notes") or "", "width": 44}],
-            head=[f"Node . . . . . . . . . . . :  {d['node']}", f"Added  . . . . . . . . . . :  {d.get('added') or '?'}"],
+            head=[f"Node . . . . . . . . . . . :  {d['node']}", f"Added  . . . . . . . . . . :  {d.get('added') or '?'}", *own_name_lines(d)],
             context="edit")
         if key in ENTER and self.call(self.c.edit_device, d["node"],
                                       **edited(d, name=values[0], region=values[1].upper(), notes=values[2])):

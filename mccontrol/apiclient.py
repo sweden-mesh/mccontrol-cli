@@ -28,7 +28,19 @@ def _q(ref):
 
 def edited(device, **fields):
     """The fields an edit form changed: the rest of what it showed may be older than the store by now."""
-    return {k: v.strip() for k, v in fields.items() if v.strip() != (device.get(k) or "").strip()}
+    was = {**device, "name": shown_name(device)}
+    return {k: v.strip() for k, v in fields.items() if v.strip() != (was.get(k) or "").strip()}
+
+
+def shown_name(device):
+    """What an edit form has in its name field: only a name the owner gave. A name the node gave itself is told
+    beside the field (`own_name_lines`), so that typing it makes it the owner's and leaving the field empty changes nothing."""
+    return "" if device.get("own_name") else device.get("name") or ""
+
+
+def own_name_lines(device):
+    """What the node calls itself, for the form; nothing when the owner named it."""
+    return [f"The node calls itself {device['name']}.", "Type a name to give it yours."] if device.get("own_name") else []
 
 
 class Client:

@@ -11,7 +11,7 @@ import os
 import sys
 import time
 
-from mccontrol.apiclient import ApiError, edited
+from mccontrol.apiclient import ApiError, edited, own_name_lines, shown_name
 
 from . import art
 
@@ -1243,9 +1243,9 @@ class Board:
         d = self.device
         if not d:
             raise Cancel
-        name, region, notes = self.form(f"Edit {d['name'] or d['node']}", [["name", d["name"], False], ["region", d["region"], False],
+        name, region, notes = self.form(f"Edit {d['name'] or d['node']}", [["name", shown_name(d), False], ["region", d["region"], False],
                                                                            ["notes", d["notes"], False]],
-                                        body=[f"Node {d['node']}, added {d['added'] or '?'}"])
+                                        body=[f"Node {d['node']}, added {d['added'] or '?'}", *own_name_lines(d)])
         self.client.edit_device(d["node"], **edited(d, name=name, region=region, notes=notes))
         self.toast("saved")
 

@@ -2436,6 +2436,10 @@
      "name": {
       "type": "string"
      },
+     "own_name": {
+      "type": "boolean",
+      "description": "true when the node gave itself the name and the owner has given it none"
+     },
      "node": {
       "type": "string",
       "description": "the first 8 hex characters of the node's public key",

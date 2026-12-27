@@ -186,6 +186,18 @@ def test_f4_edits_the_cursor_device(tmp_path):
     assert "Saved." in text
 
 
+def test_f4_makes_the_name_a_node_gave_itself_the_owners_when_it_is_typed(tmp_path):
+    def own(home):
+        devices = json.loads((home / "devices.json").read_text())
+        next(d for d in devices if d["name"] == "Far")["book_at"] = {"name": 1}
+        (home / "devices.json").write_text(json.dumps(devices))
+    for typed, owners in ((b"", False), (b"Far", True)):
+        text, home = walk(tmp_path / f"t{owners}", [(F[4], 0.5), (typed or b"\t", 0.3), (b"\r", 0.8)], prepare=own)
+        d = next(d for d in json.loads((home / "devices.json").read_text()) if d["node"] == "C4D5E6F7")
+        assert "The node calls itself Far." in text and "Saved." in text
+        assert d["name"] == "Far" and (d["book_at"]["name"] > 1) is owners
+
+
 def test_f6_reads_the_regions_of_the_cursor_device(tmp_path):
     fake = json.dumps({"C4D5E6F7": [0, "> * F\n se-jkp F"]})
     text, home = walk(tmp_path, [(F[6], 1.5)], env={"MCCONTROL_FAKE_RESULTS": fake})

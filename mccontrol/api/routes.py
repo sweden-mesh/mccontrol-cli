@@ -53,6 +53,7 @@ def view(ctx, d, columns=None, width=100):
               "mesh_only", "last_heard_mqtt", "last_heard_mesh", "heard"):
         out.setdefault(k, None)
     out.setdefault("notes", "")
+    out["own_name"] = _store.stands_in(d)   # the node gave itself this name; the owner has given none
     out["tagged"] = d["node"] in ctx.tags
     out["scheme"] = actions.scheme(d)       # mcc3 (lou-20 and later) or the old IATA scheme
     # mcc3 goes through the shared broker; the old scheme through the region's own, or the shared one

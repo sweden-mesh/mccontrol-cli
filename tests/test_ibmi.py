@@ -330,6 +330,18 @@ def test_5_displays_the_device_and_its_history_and_8_its_facts(api):
     assert sent(store, "C4D5E6F7") == ["ver", "ver"]                 # the send, then the read again
 
 
+def test_2_makes_the_name_a_node_gave_itself_the_owners_when_it_is_typed(api):
+    _server, _url, store = api
+    store.update_device("C4D5E6F7", _from_book={"name": 1})
+    text = walk(api, [(b"1\r", 0.8), (b"2\r", 0.6), (b"\r", 0.8)])
+    assert "The node calls itself Far." in text and "Saved." in text
+    d = store.device("C4D5E6F7")
+    assert (d["name"], d["book_at"]["name"]) == ("Far", 1)                  # left empty: still the node's own
+    walk(api, [(b"1\r", 0.8), (b"2\r", 0.6), (b"Far\r", 0.8)])
+    d = store.device("C4D5E6F7")
+    assert d["name"] == "Far" and d["book_at"]["name"] > 1
+
+
 def test_2_changes_a_device_and_4_forgets_one_after_a_confirm(api):
     _server, _url, store = api
     text = walk(api, [(b"1\r", 0.8), (b"2\r", 0.6), (b"\x08\x08\x08Near\r", 0.8), (DOWN, 0.2), (b"4\r", 0.6), (F[12], 0.4),

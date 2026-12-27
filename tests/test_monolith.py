@@ -542,6 +542,19 @@ def test_h_shows_history_e_edits_and_del_forgets_after_a_confirm(tmp_path):
     assert "C4D5E6F7" not in (home / "devices.json").read_text()
 
 
+def test_e_makes_the_name_a_node_gave_itself_the_owners_when_it_is_typed(tmp_path):
+    def own(home):
+        devices = json.loads((home / "devices.json").read_text())
+        next(d for d in devices if d["name"] == "Far")["book_at"] = {"name": 1}
+        (home / "devices.json").write_text(json.dumps(devices))
+    for typed, owners in ((b"", False), (b"Far", True)):
+        keys = [(b"e", 0.6)] + ([(typed, 0.3)] if typed else []) + [(b"\r", 0.3), (b"\r", 0.3), (b"\r", 0.8)]
+        text, home = walk(tmp_path / f"t{owners}", keys, prepare=own)
+        d = next(d for d in json.loads((home / "devices.json").read_text()) if d["node"] == "C4D5E6F7")
+        assert "The node calls itself Far." in text and "saved" in text
+        assert d["name"] == "Far" and (d["book_at"]["name"] > 1) is owners
+
+
 def test_o_sorts_columns_pick_and_p_swaps_the_phosphor(tmp_path):
     text, home = walk(tmp_path, [(b"o", 0.5), (b"p", 0.5), (b":", 0.5), (b"columns", 0.4), (b"\r", 0.6), (b" ", 0.2),
                                  (b"\r", 0.8)])

@@ -713,3 +713,16 @@ def test_an_edit_form_sends_only_what_was_changed():
     assert apiclient.edited(d, name="Own", region="", notes="on the roof") == {"notes": "on the roof"}
     assert apiclient.edited(d, name="", region="", notes="") == {"name": ""}        # emptied is a change
     assert apiclient.edited({"name": "Own "}, name="Own") == {}                          # a space at the end is not
+
+
+def test_a_name_the_node_gave_itself_becomes_the_owners_by_typing_it_in_a_form(tmp_path):
+    a = make(tmp_path, "a")
+    a.add_device("Own", NODE, "", key=NODE, own_name=True)
+    d = {**a.device(NODE[:8]), "own_name": _store.stands_in(a.device(NODE[:8]))}
+    assert (apiclient.shown_name(d), apiclient.own_name_lines(d)[0]) == ("", "The node calls itself Own.")
+    assert apiclient.edited(d, name="", region="", notes="") == {}                      # left empty: still the node's own
+    assert apiclient.edited(d, name=" Own ", region="", notes="") == {"name": "Own"}
+    d = a.update_device(NODE[:8], **apiclient.edited(d, name="Own"))
+    assert d["name"] == "Own" and d["book_at"]["name"] > _store.UNDATED_NAME_AT and not _store.stands_in(d)
+    assert apiclient.shown_name({**d, "own_name": False}) == "Own" and apiclient.own_name_lines(d) == []
+    assert apiclient.shown_name({"name": None}) == ""
