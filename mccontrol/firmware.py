@@ -61,7 +61,8 @@ ADMITTED = (
     ("lou-23", 23, None),
 )
 
-FEATURE_TOKENS = ("as", "ar", "rc", "asar", "asrc", "arrc", "asarrc")
+FEATURE_TOKENS = ("as", "ar", "rc", "asar", "asrc", "arrc", "asarrc",
+                  "base")  # lou-25: none of the three. No node with it obeys the plane; its version is still read
 # Every image before lou-14 had auto-reply and the plane, and said nothing about it.
 FEATURES_BEFORE_LOU = "arrc"
 # What a node without auto-reply refuses: the firmware's mqttCtrlCommandAllowed (T-08 of F06).

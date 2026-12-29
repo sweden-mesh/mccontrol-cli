@@ -63,6 +63,9 @@ def test_the_features_come_from_ver():
     assert firmware.features(AR13) == "arrc" and firmware.features(None) == "arrc"   # before lou-14: both
     assert firmware.features("x-v1.17.1-lou-14-rcar-1a2b") == ""        # not a combination
     assert firmware.features("x-v1.17.1-lou-14-1a2b3c4d") == ""         # no token
+    base = "esp32s3-v1.19.0-lou-25-base-observer-1a2b3c4d"               # lou-25: none of the three
+    assert firmware.features(base) == "base" and firmware.revision(base) == 25
+    assert not any(firmware.has(base, code) for code in ("as", "ar", "rc"))
     assert firmware.has(LOU_ARRC, "ar") and firmware.has(LOU_ARRC, "rc") and not firmware.has(LOU_RC, "ar")
     assert not firmware.has("x-lou-14-asar-1", "rc") and firmware.has("x-lou-14-asar-1", "as")
 

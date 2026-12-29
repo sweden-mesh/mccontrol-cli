@@ -85,7 +85,8 @@
   "asar",
   "asrc",
   "arrc",
-  "asarrc"
+  "asarrc",
+  "base"
  ],
  "features_before_lou": "arrc",
  "autoreply_families": [

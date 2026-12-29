@@ -3267,6 +3267,56 @@
     }
    },
    {
+    "version": "esp32s3-v1.19.0-lou-25-base-observer-1a2b3c4d",
+    "revision": 25,
+    "features": "base",
+    "entry": "lou-23",
+    "speaks_v2": true,
+    "admits_utf8": true,
+    "relays": true,
+    "private_subtype": 240,
+    "admits": {
+     "ver": false,
+     "get autoreply": false,
+     "set autoreply on": false,
+     "trigger test": false,
+     "region": false,
+     "cmd ping": false,
+     "get stats": false,
+     "set txdelay 0.5": false,
+     "get txdelay": false,
+     "set prv.key 00": false,
+     "ota update": false,
+     "set relay own": false,
+     "get relay": false,
+     "set relay any": false,
+     "get relay.guest": false,
+     "at": false,
+     "at 1900000000 reboot": false,
+     "at 1900000000 set autoreply on": false
+    },
+    "lacks": {
+     "ver": "rc",
+     "get autoreply": "rc",
+     "set autoreply on": "rc",
+     "trigger test": "rc",
+     "region": "rc",
+     "cmd ping": "rc",
+     "get stats": "rc",
+     "set txdelay 0.5": "rc",
+     "get txdelay": "rc",
+     "set prv.key 00": "rc",
+     "ota update": "rc",
+     "set relay own": "rc",
+     "get relay": "rc",
+     "set relay any": "rc",
+     "get relay.guest": "rc",
+     "at": "rc",
+     "at 1900000000 reboot": "rc",
+     "at 1900000000 set autoreply on": "rc"
+    }
+   },
+   {
     "version": "esp32s3-v1.17.1-lou-17-arrc-observer-1a2b3c4d",
     "revision": 17,
     "features": "arrc",
@@ -5299,6 +5349,11 @@
    },
    {
     "version": "esp32s3-v1.17.1-lou-16-asarrc-observer-1a2b3c4d",
+    "speaks_mesh": false,
+    "mesh_only": false
+   },
+   {
+    "version": "esp32s3-v1.19.0-lou-25-base-observer-1a2b3c4d",
     "speaks_mesh": false,
     "mesh_only": false
    },

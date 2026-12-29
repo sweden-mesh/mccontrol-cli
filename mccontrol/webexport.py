@@ -510,6 +510,7 @@ CHECK_VERSIONS = (
     "esp32s3-v1.17.1-lou-14-ar-1a2b3c4d",
     "esp32s3-v1.17.1-lou-15-rc-observer-1a2b3c4d",
     "esp32s3-v1.17.1-lou-16-asarrc-observer-1a2b3c4d",
+    "esp32s3-v1.19.0-lou-25-base-observer-1a2b3c4d",   # none of the three features
     "esp32s3-v1.17.1-lou-17-arrc-observer-1a2b3c4d",
     "ESP32S3-V1.17.1-LOU-18-ARRC-OBSERVER-1A2B3C4D",
     "esp32s3-v1.18.0-lou-19-arrc-observer-1a2b3c4d",
